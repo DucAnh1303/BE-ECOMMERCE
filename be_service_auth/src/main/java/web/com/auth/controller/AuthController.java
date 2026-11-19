@@ -12,7 +12,7 @@ import web.com.auth.request.AuthRequest;
 import web.com.auth.request.RefreshTokenRequest;
 import web.com.auth.response.AuthResponse;
 import web.com.auth.service.AuthService;
-import web.com.auth.dto.UserDTO;
+import web.com.auth.model.dto.UserDto;
 
 @RestController
 @RequiredArgsConstructor
@@ -52,7 +52,7 @@ public class AuthController {
     }
 
     @PostMapping("/validate")
-    public ResponseEntity<UserDTO> validateToken(
+    public ResponseEntity<UserDto> validateToken(
             @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
         if (authorizationHeader == null || !authorizationHeader.toLowerCase().startsWith("bearer ")) {
             return ResponseEntity.status(401).build();

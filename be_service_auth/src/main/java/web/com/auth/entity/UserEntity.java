@@ -1,10 +1,12 @@
 package web.com.auth.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import web.com.auth.model.request.UserRequest;
+
+import java.time.LocalDateTime;
 
 @Entity(name = "tb_user")
 @AllArgsConstructor
@@ -16,7 +18,8 @@ import lombok.Setter;
                 @UniqueConstraint(name = "uk_email_name", columnNames = {"email", "user_name"})
         }
 )
-public class UserEntity {
+@Builder
+public class UserEntity extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -33,5 +36,16 @@ public class UserEntity {
     private String phone;
     @Column(name = "avatar")
     private String avatar;
+
+    public static UserEntity createUser(UserRequest request){
+        return UserEntity.builder()
+                .userName(request.getUserName())
+                .password(request.getPassword())
+                .email(request.getEmail())
+                .nickname(request.getNickName())
+                .phone(request.getPhone())
+                .avatar(request.getAvatarUrl())
+                .build();
+    }
 
 }

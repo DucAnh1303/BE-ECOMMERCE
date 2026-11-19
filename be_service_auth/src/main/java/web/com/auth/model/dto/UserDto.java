@@ -1,20 +1,20 @@
-package web.com.auth.dto;
+package web.com.auth.model.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
-import web.com.auth.entity.RoleEntity;
 import web.com.auth.entity.RoleEnum;
 import web.com.auth.entity.UserEntity;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Builder
 @AllArgsConstructor
 @Getter
 @Setter
-public class UserDTO {
+public class UserDto {
     private Long userId;
     private String userName;
     private String nickName;
@@ -22,9 +22,11 @@ public class UserDTO {
     private String phone;
     private String avatar;
     private List<RoleEnum> roles;
+    private LocalDateTime createTime;
+    private LocalDateTime updateTime;
 
-    public static UserDTO from(UserEntity user, List<RoleEnum> roles) {
-        return UserDTO.builder()
+    public static UserDto from(UserEntity user, List<RoleEnum> roles) {
+        return UserDto.builder()
                 .userId(user.getId())
                 .userName(user.getUserName())
                 .nickName(user.getNickname())
@@ -32,6 +34,9 @@ public class UserDTO {
                 .phone(user.getPhone())
                 .avatar(user.getAvatar())
                 .roles(roles)
+                .createTime(user.getCreateTime())
+                .updateTime(user.getUpdateTime())
                 .build();
     }
+
 }

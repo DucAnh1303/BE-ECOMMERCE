@@ -35,11 +35,13 @@ public class ProductEntity extends BaseEntity {
     private int proStock;
     @Column(name = "pro_des", nullable = false)
     private String proDes;
-    @Column(name = "pro_img", nullable = false, length = 2000)
-    private String proImg;
+    @Column(name = "pro_img")
+    private Long proImg;
     @Column(name = "currency_type", nullable = false, length = 5)
     @Enumerated(EnumType.STRING)
     private CurrencyType currency;
     @Column(name = "category_id")
     private Long categoryId;
+    @Column(name = "user_id")
+    private Long userId;
 }

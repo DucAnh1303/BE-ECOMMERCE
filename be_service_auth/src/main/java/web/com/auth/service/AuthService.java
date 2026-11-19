@@ -1,12 +1,12 @@
 package web.com.auth.service;
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import web.com.auth.config.jwt.JwtAuthentication;
-import web.com.auth.dto.UserDTO;
+import web.com.auth.model.dto.UserDto;
 import web.com.auth.entity.RoleEntity;
 import web.com.auth.entity.RoleEnum;
 import web.com.auth.entity.UserEntity;
@@ -37,7 +37,7 @@ public class AuthService {
     @Transactional
     public AuthResponse login(AuthRequest request) {
         Optional<UserEntity> findByUser = userRepository.findByUserName(request.getUserName());
-        UserDTO  getUser = getUser(request.getUserName());
+        UserDto getUser = getUser(request.getUserName());
         if (findByUser.isEmpty()) {
             throw new ApiException(ApiErrorCode.USER_NOT_FOUND);
         }
@@ -66,7 +66,7 @@ public class AuthService {
         }
 
         String username = jwtService.getUsername(refreshToken);
-        UserDTO getUser = getUser(username);
+        UserDto getUser = getUser(username);
         String newAccess = jwtService.generateAccessToken(getUser);
         String newRefresh = jwtService.generateRefreshToken(getUser);
 
@@ -94,7 +94,7 @@ public class AuthService {
         log.info("Logout success — access token blacklisted, refresh token revoked");
     }
 
-    public UserDTO validateToken(String token) {
+    public UserDto validateToken(String token) {
         if (!jwtService.validateToken(token)) {
             throw new ApiException(ApiErrorCode.INVALID_TOKEN);
         }
@@ -106,13 +106,13 @@ public class AuthService {
     }
 
 
-    private UserDTO getUser(String username) {
+    private UserDto getUser(String username) {
         Optional<UserEntity> findByUser = userRepository.findByUserName(username);
         if (findByUser.isEmpty()) {
             throw new ApiException(ApiErrorCode.USER_NOT_FOUND);
         }
         List<RoleEnum> roles = roleRepository.findByUserId(findByUser.get().getId()).stream().map(RoleEntity::getRoleEnum).toList();
-        return UserDTO.from(findByUser.get(), roles);
+        return UserDto.from(findByUser.get(), roles);
     }
 
     private void validPassword(String password, String passwordRaw) {

@@ -20,16 +20,6 @@ import java.util.stream.Collectors;
 
 /**
  * Global exception handler cho toàn bộ ứng dụng.
- * <p>
- * Xử lý thứ tự ưu tiên:
- * <ol>
- *   <li>{@link ApiException} – lỗi nghiệp vụ có mã lỗi cụ thể</li>
- *   <li>{@link MethodArgumentNotValidException} – lỗi @Valid trên request body</li>
- *   <li>{@link AuthenticationException} – Spring Security chưa xác thực</li>
- *   <li>{@link AccessDeniedException} – Spring Security không có quyền</li>
- *   <li>{@link Exception} – fallback mọi lỗi không mong đợi</li>
- * </ol>
- * </p>
  */
 @Log4j2
 @RestControllerAdvice
@@ -38,6 +28,27 @@ public class GlobalExceptionHandler {
 
     private final MessageSource messageSource;
 
+    @ExceptionHandler(UserValidationException.class)
+    public ResponseEntity<ErrorResponse> handleUserValidationException(UserValidationException ex,
+                                                                       Locale locale,
+                                                                       HttpServletRequest request) {
+        ApiErrorCode code = ex.getErrorCode();
+        String message = (ex.getCustomMessage() != null && !ex.getCustomMessage().isBlank())
+                ? ex.getCustomMessage()
+                : resolveMessage(code.getMessageKey(), locale);
+
+        log.warn("[USER_VALIDATION: {}] {} – field={}: {}", code.name(), request.getRequestURI(), ex.getField(), message);
+
+        ErrorResponse body = ErrorResponse.builder()
+                .timestamp(Instant.now())
+                .status(code.getHttpStatus().value())
+                .error(code.name())
+                .message(message)
+                .fields(ex.getField() != null ? Map.of(ex.getField(), message) : null)
+                .build();
+
+        return ResponseEntity.status(code.getHttpStatus()).body(body);
+    }
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleApiException(ApiException ex,
@@ -53,7 +64,6 @@ public class GlobalExceptionHandler {
                 .body(buildError(code.getHttpStatus(), code.name(), message));
     }
 
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex,
                                                           Locale locale,
@@ -65,7 +75,10 @@ public class GlobalExceptionHandler {
                         (first, second) -> first
                 ));
 
-        String message = resolveMessage(ApiErrorCode.INVALID_REQUEST.getMessageKey(), locale);
+        String firstFieldMsg = fields.values().stream().findFirst().orElse(null);
+        String message = firstFieldMsg != null
+                ? firstFieldMsg
+                : resolveMessage(ApiErrorCode.INVALID_REQUEST.getMessageKey(), locale);
         log.warn("[VALIDATION] {} – fields: {}", request.getRequestURI(), fields);
 
         ErrorResponse body = ErrorResponse.builder()
@@ -79,7 +92,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
-
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex,
                                                                        Locale locale,
@@ -91,8 +103,6 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.UNAUTHORIZED)
                 .body(buildError(HttpStatus.UNAUTHORIZED, ApiErrorCode.UNAUTHORIZED.name(), message));
     }
-
-    // ─── Spring Security – không có quyền ────────────────────────────────────
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex,
@@ -106,8 +116,6 @@ public class GlobalExceptionHandler {
                 .body(buildError(HttpStatus.FORBIDDEN, ApiErrorCode.ACCESS_DENIED.name(), message));
     }
 
-    // ─── Fallback – mọi lỗi còn lại ─────────────────────────────────────────
-
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex,
                                                        Locale locale,
@@ -120,8 +128,6 @@ public class GlobalExceptionHandler {
                 .body(buildError(HttpStatus.INTERNAL_SERVER_ERROR,
                         ApiErrorCode.INTERNAL_SERVER_ERROR.name(), message));
     }
-
-    // ─── Helpers ──────────────────────────────────────────────────────────────
 
     private String resolveMessage(String key, Locale locale) {
         return messageSource.getMessage(key, null, key, locale);

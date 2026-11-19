@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import web.com.auth.dto.UserDTO;
+import web.com.auth.model.dto.UserDto;
 
 import java.util.Date;
 import java.util.HashMap;
@@ -63,7 +63,7 @@ public class JwtAuthentication {
     @Value("${jwt.refreshExp}")
     private long refreshExp;
 
-    public String generateAccessToken(UserDTO userDTO) {
+    public String generateAccessToken(UserDto userDTO) {
         long now = System.currentTimeMillis();
         Map<String, Object> claims = new HashMap<>();
         claims.put(AUTH_TYPE, ACCESS_TOKEN);
@@ -83,7 +83,7 @@ public class JwtAuthentication {
                 .compact();
     }
 
-    public String generateRefreshToken(UserDTO userDTO) {
+    public String generateRefreshToken(UserDto userDTO) {
         long now = System.currentTimeMillis();
         return Jwts.builder()
                 .header().keyId(rsaKeyProvider.getKeyId()).and()

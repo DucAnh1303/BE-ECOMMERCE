@@ -17,6 +17,8 @@ import com.service.order.dto.CreateOrderRequest;
 import com.service.order.dto.OrderResponse;
 import com.service.order.dto.PaymentConfirmRequest;
 import com.service.order.dto.PaymentRequest;
+import com.service.order.exception.OrderErrorCode;
+import com.service.order.exception.OrderException;
 import com.service.order.service.order.OrderService;
 
 import io.github.resilience4j.ratelimiter.RateLimiter;
@@ -50,9 +52,14 @@ public class OrderController {
     public ResponseEntity<OrderResponse> createOrder(
             @RequestHeader("X-User-Id") Long userId,
             @RequestHeader("X-User-Name") String userName,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles,
             @Valid @RequestBody CreateOrderRequest request) {
 
-        log.info("[Order] Nhận yêu cầu tạo đơn từ userId={}", userId);
+        log.info("[Order] Nhận yêu cầu tạo đơn từ userId={}, roles={}", userId, userRoles);
+
+        if (userRoles != null && (userRoles.contains("SELLER_VENDOR") || userRoles.contains("ROLE_SELLER_VENDOR"))) {
+            throw new OrderException(OrderErrorCode.ACCESS_DENIED, "Tài khoản người bán (SELLER_VENDOR) không có quyền đặt hàng.");
+        }
 
         // Bọc trong Rate Limiter – nếu quá limit → RequestNotPermitted exception
         // GlobalExceptionHandler sẽ bắt và trả về 429

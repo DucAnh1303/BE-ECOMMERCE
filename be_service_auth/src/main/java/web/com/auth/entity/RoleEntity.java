@@ -1,17 +1,16 @@
 package web.com.auth.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 @Entity(name = "tb_role")
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
 @Setter
+@Builder
 public class RoleEntity {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -22,4 +21,11 @@ public class RoleEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false)
     private RoleEnum roleEnum;
+
+    public static RoleEntity createRole(Long userId, RoleEnum roleEnum) {
+        return RoleEntity.builder()
+                .userId(userId)
+                .roleEnum(roleEnum != null ? roleEnum : RoleEnum.USER)
+                .build();
+    }
 }

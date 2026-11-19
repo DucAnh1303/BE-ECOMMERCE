@@ -19,6 +19,24 @@ public enum ApiErrorCode {
     UNAUTHORIZED            (HttpStatus.UNAUTHORIZED,         "error.auth.unauthorized"),
     ACCESS_DENIED           (HttpStatus.FORBIDDEN,            "error.auth.access_denied"),
 
+    // ─── USER VALIDATION (validUserName, Email, Phone, Password) ──────────────
+    USERNAME_REQUIRED       (HttpStatus.BAD_REQUEST,          "error.user.username_required"),
+    INVALID_USERNAME_FORMAT (HttpStatus.BAD_REQUEST,          "error.user.invalid_username_format"),
+    USERNAME_ALREADY_EXISTS (HttpStatus.CONFLICT,             "error.user.username_already_exists"),
+
+    EMAIL_REQUIRED          (HttpStatus.BAD_REQUEST,          "error.user.email_required"),
+    INVALID_EMAIL_FORMAT    (HttpStatus.BAD_REQUEST,          "error.user.invalid_email_format"),
+    EMAIL_ALREADY_EXISTS    (HttpStatus.CONFLICT,             "error.user.email_already_exists"),
+
+    PHONE_REQUIRED          (HttpStatus.BAD_REQUEST,          "error.user.phone_required"),
+    INVALID_PHONE_FORMAT    (HttpStatus.BAD_REQUEST,          "error.user.invalid_phone_format"),
+    PHONE_ALREADY_EXISTS    (HttpStatus.CONFLICT,             "error.user.phone_already_exists"),
+
+    PASSWORD_REQUIRED       (HttpStatus.BAD_REQUEST,          "error.user.password_required"),
+    INVALID_PASSWORD_FORMAT (HttpStatus.BAD_REQUEST,          "error.user.invalid_password_format"),
+    PASSWORD_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST,         "error.user.password_confirm_mismatch"),
+    CANNOT_UPDATE_ADMIN     (HttpStatus.FORBIDDEN,            "error.user.cannot_update_admin"),
+
     // ─── VALIDATION ────────────────────────────────────────────────────────────
     INVALID_REQUEST         (HttpStatus.BAD_REQUEST,          "error.validation.invalid_request"),
 

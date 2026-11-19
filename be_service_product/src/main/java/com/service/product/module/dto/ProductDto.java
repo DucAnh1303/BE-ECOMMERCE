@@ -1,5 +1,6 @@
 package com.service.product.module.dto;
 
+import com.service.product.common.UploadImgUtil;
 import com.service.product.config.util.CurrencyType;
 import com.service.product.module.entity.ProductEntity;
 import lombok.AllArgsConstructor;
@@ -20,8 +21,10 @@ public class ProductDto {
     private long proPrice;
     private int proStock;
     private String proDes;
-    private String proImg;
+    private Long proImg;
+    private String proImgUrl;
     private Long categoryId;
+    private Long userId;
     private CurrencyType currency;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
@@ -37,8 +40,10 @@ public class ProductDto {
                 .proStock(entity.getProStock())
                 .proDes(entity.getProDes())
                 .proImg(entity.getProImg())
+                .proImgUrl(UploadImgUtil.buildImageUrl(entity.getProImg()))
                 .currency(entity.getCurrency())
                 .categoryId(entity.getCategoryId())
+                .userId(entity.getUserId())
                 .createTime(entity.getCreateTime())
                 .updateTime(entity.getUpdateTime())
                 .build();

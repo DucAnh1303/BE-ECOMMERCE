@@ -22,27 +22,40 @@ public class CategoryController {
         return ResponseEntity.ok(categoryService.getAllCategories());
     }
 
+    @GetMapping("/seller")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<CategoryDto>> getSellerCategories(@RequestHeader("X-User-Id") Long userId) {
+        return ResponseEntity.ok(categoryService.getCategoriesBySeller(userId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<CategoryDto> getCategoryById(@PathVariable Long id) {
         return ResponseEntity.ok(categoryService.getCategoryById(id));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<CategoryDto> createCategory(@RequestBody CategoryDto dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.createCategory(dto));
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CategoryDto> createCategory(
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestBody CategoryDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.createCategory(dto, userId));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<CategoryDto> updateCategory(@PathVariable Long id, @RequestBody CategoryDto dto) {
-        return ResponseEntity.ok(categoryService.updateCategory(id, dto));
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CategoryDto> updateCategory(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestBody CategoryDto dto) {
+        return ResponseEntity.ok(categoryService.updateCategory(id, dto, userId));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
-        categoryService.deleteCategory(id);
+    public ResponseEntity<Void> deleteCategory(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Id") Long userId) {
+        categoryService.deleteCategory(id, userId);
         return ResponseEntity.noContent().build();
     }
 }

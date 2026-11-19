@@ -12,6 +12,7 @@ import web.com.auth.entity.UserEntity;
 import web.com.auth.repository.RoleRepository;
 import web.com.auth.repository.UserRepository;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
@@ -27,11 +28,17 @@ public class CustomUserDetailsService implements UserDetailsService {
         UserEntity user = userRepository.findByUserName(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
-        return new User(user.getUserName(),user.getPassword(), mapRoles(user));
+        return new User(user.getUserName(), user.getPassword(), mapRoles(user));
     }
 
     private Collection<SimpleGrantedAuthority> mapRoles(UserEntity user) {
         List<RoleEntity> roleEntityList = roleRepository.findByUserId(user.getId());
-        return roleEntityList.stream().map(role -> new SimpleGrantedAuthority(role.getRoleEnum().name())).toList();
+        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+        for (RoleEntity role : roleEntityList) {
+            String roleName = role.getRoleEnum().name();
+            authorities.add(new SimpleGrantedAuthority(roleName));
+            authorities.add(new SimpleGrantedAuthority("ROLE_" + roleName));
+        }
+        return authorities;
     }
 }

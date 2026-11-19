@@ -3,7 +3,7 @@ package web.com.auth.service;
 import lombok.RequiredArgsConstructor;
 import web.com.auth.entity.RefreshTokenEntity;
 import web.com.auth.repository.RefreshTokenRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 

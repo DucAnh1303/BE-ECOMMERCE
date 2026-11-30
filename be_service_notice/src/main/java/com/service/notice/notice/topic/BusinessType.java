@@ -56,6 +56,13 @@ public enum BusinessType {
     SYSTEM(Scope.TOPIC, "/topic/system", Set.of(),
             "Thông báo hệ thống (bảo trì, khuyến mãi...)"),
 
+    /**
+     * Yêu cầu duyệt tài khoản SELLER_VENDOR – gửi riêng cho ADMIN được chỉ định (hoặc người nhận mặc định).
+     * Nguồn: Kafka {@code auth.vendor.approval} do AUTH-SERVICE phát.
+     */
+    VENDOR_APPROVAL(Scope.USER, "/queue/vendor-approval", Set.of("ADMIN"),
+            "Yêu cầu duyệt tài khoản người bán (chỉ ADMIN)"),
+
     /** Dashboard admin – mọi biến động đơn hàng toàn hệ thống. */
     ADMIN_ORDER(Scope.TOPIC, "/topic/admin/orders", Set.of("ADMIN"),
             "Realtime toàn bộ đơn hàng (chỉ ADMIN)");

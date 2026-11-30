@@ -35,6 +35,7 @@ public class UserService {
     private final BCryptPasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
     private final AuthenticationManager authenticationManager;
+    private final VendorApprovalService vendorApprovalService;
 
     @Transactional
     public BasePageResponse<UserDto> getListUser(UserSearch userSearch) {
@@ -68,14 +69,23 @@ public class UserService {
         validPassword(request.getPassword(), request.getConfirmPassword(), true);
 
         request.setPassword(passwordEncoder.encode(request.getPassword()));
+        RoleEnum targetRole = request.getRole() == RoleEnum.SELLER_VENDOR ? RoleEnum.SELLER_VENDOR : RoleEnum.USER;
+
         UserEntity userEntity = UserEntity.createUser(request);
         userEntity.setCreateTime(LocalDateTime.now());
         userEntity.setUpdateTime(LocalDateTime.now());
+        // SELLER_VENDOR tự đăng ký → chờ ADMIN duyệt
+        userEntity.setStatus(vendorApprovalService.initialStatus(targetRole));
+        if (targetRole == RoleEnum.SELLER_VENDOR) {
+            userEntity.setAssignedApproverId(vendorApprovalService.resolveAssignedApprover(request.getApproverUserName()));
+        }
         userRepository.save(userEntity);
 
-        RoleEnum targetRole = request.getRole() == RoleEnum.SELLER_VENDOR ? RoleEnum.SELLER_VENDOR : RoleEnum.USER;
         RoleEntity roleEntity = RoleEntity.createRole(userEntity.getId(), targetRole);
         roleRepository.save(roleEntity);
+
+        // Bắn thông báo cho ADMIN (gửi Kafka sau khi commit)
+        vendorApprovalService.notifyRegistered(userEntity);
         return UserDto.from(userEntity, List.of(roleEntity.getRoleEnum()));
     }
 

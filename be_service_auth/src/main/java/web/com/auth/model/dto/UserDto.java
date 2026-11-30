@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 import web.com.auth.entity.RoleEnum;
 import web.com.auth.entity.UserEntity;
+import web.com.auth.entity.UserStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,6 +23,11 @@ public class UserDto {
     private String phone;
     private String avatar;
     private List<RoleEnum> roles;
+    private UserStatus status;
+    private Long assignedApproverId;
+    private Long reviewedBy;
+    private LocalDateTime reviewedAt;
+    private String rejectReason;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
 
@@ -34,6 +40,11 @@ public class UserDto {
                 .phone(user.getPhone())
                 .avatar(user.getAvatar())
                 .roles(roles)
+                .status(user.getEffectiveStatus())
+                .assignedApproverId(user.getAssignedApproverId())
+                .reviewedBy(user.getReviewedBy())
+                .reviewedAt(user.getReviewedAt())
+                .rejectReason(user.getRejectReason())
                 .createTime(user.getCreateTime())
                 .updateTime(user.getUpdateTime())
                 .build();

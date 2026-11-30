@@ -17,4 +17,11 @@ public class UserRequest {
     private String nickName;
     private RoleEnum role;
 
+    /**
+     * (Tuỳ chọn – chỉ dùng khi role = SELLER_VENDOR) userName của ADMIN được chỉ định nhận thông báo duyệt.
+     * Bỏ trống / không phải ADMIN → gửi cho người nhận mặc định (app.vendor-approval.default-approver-ids
+     * hoặc toàn bộ ADMIN).
+     */
+    private String approverUserName;
+
 }

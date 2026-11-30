@@ -59,9 +59,14 @@ public class GlobalExceptionHandler {
 
         log.warn("[{}] {} – {}", code.name(), request.getRequestURI(), message);
 
-        return ResponseEntity
-                .status(code.getHttpStatus())
-                .body(buildError(code.getHttpStatus(), code.name(), message));
+        ErrorResponse body = ErrorResponse.builder()
+                .timestamp(Instant.now())
+                .status(code.getHttpStatus().value())
+                .error(code.name())
+                .message(message)
+                .data(ex.getData())
+                .build();
+        return ResponseEntity.status(code.getHttpStatus()).body(body);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

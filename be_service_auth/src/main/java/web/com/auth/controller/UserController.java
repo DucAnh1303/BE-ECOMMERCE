@@ -10,7 +10,10 @@ import web.com.auth.common.BasePageResponse;
 import web.com.auth.model.dto.UserDto;
 import web.com.auth.model.request.UserRequest;
 import web.com.auth.model.request.UserSearch;
+import web.com.auth.model.request.VendorApprovalSearch;
+import web.com.auth.model.request.VendorRejectRequest;
 import web.com.auth.service.UserService;
+import web.com.auth.service.VendorApprovalService;
 
 @RequiredArgsConstructor
 @RestController
@@ -18,6 +21,7 @@ import web.com.auth.service.UserService;
 public class UserController {
 
     private final UserService userService;
+    private final VendorApprovalService vendorApprovalService;
 
     /**
      * 1. List User: Chỉ ADMIN mới được truy cập
@@ -27,6 +31,38 @@ public class UserController {
     @PreAuthorize("hasAnyAuthority('ADMIN', 'ROLE_ADMIN')")
     public ResponseEntity<BasePageResponse<UserDto>> getListUser(UserSearch userSearch) {
         return ResponseEntity.ok(userService.getListUser(userSearch));
+    }
+
+    /**
+     * 5a. Danh sách tài khoản SELLER_VENDOR theo trạng thái duyệt (chỉ ADMIN)
+     * GET /api/v1/user/vendor-approvals?status=PENDING_APPROVAL|REJECTED|ACTIVE&page=1&size=20
+     * (bỏ trống status → PENDING_APPROVAL + REJECTED)
+     */
+    @GetMapping("/vendor-approvals")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'ROLE_ADMIN')")
+    public ResponseEntity<BasePageResponse<UserDto>> getVendorApprovals(VendorApprovalSearch search) {
+        return ResponseEntity.ok(vendorApprovalService.search(search));
+    }
+
+    /**
+     * 5b. Chấp nhận tài khoản vendor (chỉ ADMIN)
+     * PUT /api/v1/user/{userId}/approve
+     */
+    @PutMapping("/{userId}/approve")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'ROLE_ADMIN')")
+    public ResponseEntity<UserDto> approveVendor(@PathVariable Long userId) {
+        return ResponseEntity.ok(vendorApprovalService.approve(userId));
+    }
+
+    /**
+     * 5c. Từ chối tài khoản vendor (chỉ ADMIN)
+     * PUT /api/v1/user/{userId}/reject   body: { "reason": "..." }
+     */
+    @PutMapping("/{userId}/reject")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'ROLE_ADMIN')")
+    public ResponseEntity<UserDto> rejectVendor(@PathVariable Long userId,
+                                                @RequestBody(required = false) VendorRejectRequest request) {
+        return ResponseEntity.ok(vendorApprovalService.reject(userId, request != null ? request.getReason() : null));
     }
 
     /**

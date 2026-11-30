@@ -18,6 +18,13 @@ public enum ApiErrorCode {
     TOKEN_BLACKLISTED       (HttpStatus.UNAUTHORIZED,         "error.auth.token_blacklisted"),
     UNAUTHORIZED            (HttpStatus.UNAUTHORIZED,         "error.auth.unauthorized"),
     ACCESS_DENIED           (HttpStatus.FORBIDDEN,            "error.auth.access_denied"),
+    ACCOUNT_PENDING_APPROVAL(HttpStatus.FORBIDDEN,            "error.auth.account_pending_approval"),
+    ACCOUNT_REJECTED        (HttpStatus.FORBIDDEN,            "error.auth.account_rejected"),
+
+    // ─── VENDOR APPROVAL ───────────────────────────────────────────────────────
+    NOT_VENDOR_ACCOUNT      (HttpStatus.BAD_REQUEST,          "error.vendor.not_vendor_account"),
+    INVALID_APPROVAL_STATE  (HttpStatus.CONFLICT,             "error.vendor.invalid_approval_state"),
+    REJECT_REASON_TOO_LONG  (HttpStatus.BAD_REQUEST,          "error.vendor.reject_reason_too_long"),
 
     // ─── USER VALIDATION (validUserName, Email, Phone, Password) ──────────────
     USERNAME_REQUIRED       (HttpStatus.BAD_REQUEST,          "error.user.username_required"),

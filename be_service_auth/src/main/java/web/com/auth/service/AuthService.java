@@ -33,6 +33,7 @@ public class AuthService {
     private final TokenBlacklistService tokenBlacklistService;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final VendorApprovalService vendorApprovalService;
 
     @Transactional
     public AuthResponse login(AuthRequest request) {
@@ -42,6 +43,8 @@ public class AuthService {
             throw new ApiException(ApiErrorCode.USER_NOT_FOUND);
         }
         validPassword(request.getPassword(), findByUser.get().getPassword());
+        // Vendor chưa được duyệt / bị từ chối → không cấp token
+        vendorApprovalService.assertCanLogin(findByUser.get());
 
         String access = jwtService.generateAccessToken(getUser);
         String refresh = jwtService.generateRefreshToken(getUser);
@@ -66,6 +69,7 @@ public class AuthService {
         }
 
         String username = jwtService.getUsername(refreshToken);
+        userRepository.findByUserName(username).ifPresent(vendorApprovalService::assertCanLogin);
         UserDto getUser = getUser(username);
         String newAccess = jwtService.generateAccessToken(getUser);
         String newRefresh = jwtService.generateRefreshToken(getUser);

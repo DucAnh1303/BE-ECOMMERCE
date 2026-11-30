@@ -16,6 +16,7 @@ import java.util.Map;
  *   "error": "INVALID_TOKEN",
  *   "message": "Token không hợp lệ hoặc đã hết hạn",
  *   "fields": { "field": "message" }   // chỉ có khi là validation error
+ *   "data":   { ... }                    // tuỳ lỗi, ví dụ ACCOUNT_REJECTED có rejectReason
  * }
  * </pre>
  */
@@ -31,4 +32,7 @@ public class ErrorResponse {
 
     /** Chứa danh sách lỗi field khi là validation error (nullable). */
     private final Map<String, String> fields;
+
+    /** Dữ liệu bổ sung theo từng lỗi, ví dụ {@code accountStatus, rejectReason, supportContact} (nullable). */
+    private final Map<String, Object> data;
 }

@@ -43,6 +43,9 @@ dependencies {
 	// REDIS
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 
+	// KAFKA – publish sự kiện duyệt tài khoản vendor cho NOTICE-SERVICE
+	implementation 'org.springframework.kafka:spring-kafka'
+
 	// SQL
 	runtimeOnly 'org.postgresql:postgresql'
 

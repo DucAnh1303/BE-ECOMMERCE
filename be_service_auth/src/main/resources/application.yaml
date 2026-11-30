@@ -11,6 +11,17 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       timeout: 2000ms
+  # ─── Kafka (publish auth.vendor.approval → NOTICE-SERVICE) ──────────────────
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9094}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        # Kafka down → không treo request đăng ký/duyệt quá 5s
+        max.block.ms: 5000
   datasource:
     url: jdbc:postgresql://localhost:5432/auth_db
     username: auth
@@ -44,6 +55,16 @@ jwt:
   rsa:
     # PKCS#8 PEM. Production: JWT_PRIVATE_KEY_LOCATION=file:/run/secrets/private_key.pem
     private-key-location: ${JWT_PRIVATE_KEY_LOCATION:classpath:keys/private_key.pem}
+
+app:
+  vendor-approval:
+    # false = vendor đăng ký xong được ACTIVE ngay (tắt luồng duyệt)
+    enabled: ${VENDOR_APPROVAL_ENABLED:true}
+    # userId các ADMIN nhận thông báo mặc định, ví dụ "1,5". Bỏ trống = toàn bộ ADMIN
+    default-approver-ids: ${VENDOR_APPROVAL_DEFAULT_APPROVER_IDS:}
+    topic: auth.vendor.approval
+    # Thông tin liên hệ ADMIN hiển thị cho vendor bị từ chối / đang chờ duyệt
+    support-contact: ${VENDOR_APPROVAL_SUPPORT_CONTACT:admin@shopda.local}
 
 #eureka:
 #  client:

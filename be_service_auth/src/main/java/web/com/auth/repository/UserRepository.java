@@ -1,7 +1,12 @@
 package web.com.auth.repository;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import web.com.auth.entity.RoleEnum;
+import web.com.auth.entity.UserStatus;
 import org.springframework.stereotype.Repository;
 import web.com.auth.entity.UserEntity;
 
@@ -25,4 +30,20 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     boolean existsByPhone(String phone);
 
     boolean existsByPhoneAndIdNot(String phone, Long id);
+
+    /** Danh sách tài khoản có role chỉ định theo trạng thái duyệt (mới nhất trước). */
+    @Query(value = """
+            select u from tb_user u
+            where u.status in :statuses
+              and exists (select 1 from tb_role r where r.userId = u.id and r.roleEnum = :role)
+            order by u.createTime desc
+            """,
+            countQuery = """
+            select count(u) from tb_user u
+            where u.status in :statuses
+              and exists (select 1 from tb_role r where r.userId = u.id and r.roleEnum = :role)
+            """)
+    Page<UserEntity> findByRoleAndStatusIn(@Param("role") RoleEnum role,
+                                          @Param("statuses") List<UserStatus> statuses,
+                                          Pageable pageable);
 }

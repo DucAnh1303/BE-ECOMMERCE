@@ -48,6 +48,10 @@ public class SecurityConfig {
                         // - List (/api/v1/user, /api/v1/auth/user): chỉ ADMIN mới được truy cập
                         // - Detail, Create, Update: tất cả
                         .requestMatchers(HttpMethod.GET, "/api/v1/user", "/api/v1/auth/user").hasAnyAuthority("ADMIN", "ROLE_ADMIN")
+                        // Duyệt tài khoản vendor: chỉ ADMIN (phải khai báo trước các rule permitAll "/api/v1/user/*")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/user/vendor-approvals", "/api/v1/auth/user/vendor-approvals").hasAnyAuthority("ADMIN", "ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/user/*/approve", "/api/v1/user/*/reject",
+                                "/api/v1/auth/user/*/approve", "/api/v1/auth/user/*/reject").hasAnyAuthority("ADMIN", "ROLE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/user/detail", "/api/v1/user/*", "/api/v1/auth/user/detail", "/api/v1/auth/user/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/user", "/api/v1/auth/user").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/user/*", "/api/v1/auth/user/*").permitAll()

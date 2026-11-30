@@ -45,3 +45,7 @@ out/
 .DS_Store
 **/.DS_Store
 
+
+### JWT RSA keys (generated per machine via be_service_auth/scripts/generate-rsa-keys.sh) ###
+**/keys/private_key.pem
+**/keys/public_key.pem

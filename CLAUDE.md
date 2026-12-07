@@ -33,7 +33,31 @@ docker compose -f docker/docker-compose.yml up -d
 be_service_auth/scripts/generate-rsa-keys.sh
 ```
 
+**CI/CD (Jenkins local ở `localhost:9090`; port 8080 thuộc về gateway):**
+- `Jenkinsfile` ở gốc repo dùng chung cho các job `ShopDA/{all,auth,product,order,notice,gateway}`; tên job quyết định service.
+- Các service build song song và độc lập. Mỗi service chạy từ thư mục riêng `~/shopda-deploy/<service>`, quản lý bằng `ci/scripts/service.sh`.
+- Chi tiết: `ci/jenkins/README.md`.
+
 Không có cấu hình lint, và test rất ít (chỉ smoke test khởi động Spring context). Swagger UI ở `/swagger-ui`, OpenAPI JSON ở `/api-docs` trên các service auth, product và order. Từ máy host kết nối Kafka qua `localhost:9094`; từ bên trong container dùng `kafka:9092`.
+
+## Tiêu chuẩn phát triển
+
+Mọi code mới phải theo các file chuẩn trong `.claude/rules/`. Các file không có `paths` luôn được nạp; `persistence.md` và `kafka-events.md` chỉ nạp khi làm việc với file khớp đường dẫn.
+
+| File | Nội dung |
+|---|---|
+| `api-design.md` | URL, method, status code, DTO, phân trang, versioning, Swagger |
+| `security.md` | Phân quyền, chống IDOR, validate input, secrets, logging |
+| `error-handling.md` | Enum mã lỗi, exception, `ErrorResponse`, i18n |
+| `code-conventions.md` | Phân lớp, package, đặt tên, Lombok, style, test |
+| `persistence.md` | Entity, repository, transaction, chống race condition |
+| `kafka-events.md` | Topic, cấu trúc event, producer/consumer idempotent |
+
+Quy trình:
+- Tạo chức năng hoặc API: dùng skill `/new-api`.
+- Kiểm tra lại code: dùng skill `/api-review`.
+
+Code cũ lệch chuẩn được liệt kê ở cuối từng file rule. **Không bắt chước, và không tự refactor nếu user chưa yêu cầu.**
 
 ## Kiến trúc
 

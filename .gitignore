@@ -49,3 +49,6 @@ out/
 ### JWT RSA keys (generated per machine via be_service_auth/scripts/generate-rsa-keys.sh) ###
 **/keys/private_key.pem
 **/keys/public_key.pem
+
+### Claude Code – cấu hình cá nhân ###
+.claude/settings.local.json

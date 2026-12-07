@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew build:*)",
+      "Bash(./gradlew compileJava:*)",
+      "Bash(./gradlew test:*)",
+      "Bash(./gradlew dependencies:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(docker compose -f docker/docker-compose.yml ps:*)",
+      "Bash(docker compose -f docker/docker-compose.yml logs:*)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(git commit:*)",
+      "Bash(docker compose -f docker/docker-compose.yml down:*)",
+      "Edit(**/src/main/resources/application*.yaml)",
+      "Edit(**/config/jwt/**)",
+      "Edit(**/config/security/**)",
+      "Edit(**/SecurityConfig.java)",
+      "Edit(gateway/**)"
+    ],
+    "deny": [
+      "Read(**/keys/private_key.pem)",
+      "Read(**/*.p12)",
+      "Read(**/*.jks)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(**/keys/**)",
+      "Write(**/keys/**)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean -f:*)",
+      "Bash(rm -rf:*)",
+      "Bash(docker compose -f docker/docker-compose.yml down -v:*)",
+      "Bash(docker volume rm:*)"
+    ]
+  }
+}

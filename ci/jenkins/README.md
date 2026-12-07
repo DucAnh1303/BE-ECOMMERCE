@@ -5,6 +5,7 @@ Một nguồn duy nhất (repo `ShopSystem`, `Jenkinsfile` ở gốc) build cả
 ```
 Jenkins (localhost:9090)
 └── ShopDA/
+    ├── infra     chạy RIÊNG docker: Postgres auth_db, MySQL product_db + order_db, Redis, Kafka, Kafka UI
     ├── all       build song song 5 service → deploy: auth → product | order | notice → gateway
     ├── auth      chỉ auth     (8089)
     ├── product   chỉ product  (8088)
@@ -48,6 +49,18 @@ ci/jenkins/install-jobs.sh --restart          # --restart = restart Jenkins đ�
   - `START_INFRA`: chạy `docker compose -f docker/docker-compose.yml up -d` trước khi deploy.
 - **Trước lần deploy đầu tiên**, phải dừng các service đang chạy từ IDE/`bootRun`, nếu không `service.sh` sẽ báo port bị chiếm.
 - Không nên chạy song song job `all` và job của từng service: cả hai có thể cùng restart một service.
+
+## Hạ tầng docker (job `ShopDA/infra`)
+
+- Tham số `ACTION`: `up` (mặc định), `verify`, `status`, `restart`, `stop`, `logs`. **Không** có thao tác xoá volume.
+- Project compose luôn là `docker` (`ci/scripts/infra.sh`), nên Jenkins luôn dùng lại đúng các volume đang có dữ liệu: `docker_postgres_data`, `docker_mysql_data`, `docker_mysql_order_data`, `docker_redis_data`, `docker_kafka_data`.
+- Nếu container đang chạy thuộc project compose khác, script dừng lại và báo, chứ không tạo bộ dữ liệu mới.
+- `verify` kiểm tra thật từng nguồn: `auth_db` (psql), `product_db` và `order_db` (mysql), Redis `PING`, danh sách topic Kafka, và các cổng phía host.
+- Job service (`all`/`<service>`):
+  - Luôn chạy `infra.sh verify` trước khi deploy.
+  - Nếu bật `START_INFRA`, job service sẽ gọi job `infra` (`ACTION=up`) trước.
+- Lần `up` đầu tiên từ Jenkins sẽ **recreate** container một lần, vì container cũ được tạo từ đường dẫn compose cũ. Dữ liệu vẫn giữ trong volume. Các lần sau không thay đổi gì.
+- Docker Desktop chưa chạy thì script tự `open -a Docker` và chờ tối đa 120s.
 
 ## Vận hành tay
 

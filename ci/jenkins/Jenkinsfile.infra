@@ -1,0 +1,41 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Job ShopDA/infra — chạy RIÊNG hạ tầng docker cho backend ShopDA:
+//   Postgres (auth_db :5432), MySQL (product_db :3306), MySQL (order_db :3307),
+//   Redis (:6379), Kafka (:9094), Kafka UI (:8090)
+// Luôn dùng project compose "docker" để giữ nguyên dữ liệu trong các volume hiện có.
+// Các job service (ShopDA/all, ShopDA/<service>) chỉ verify hạ tầng, hoặc gọi job này
+// khi bật START_INFRA.
+// ─────────────────────────────────────────────────────────────────────────────
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+        timeout(time: 15, unit: 'MINUTES')
+    }
+
+    parameters {
+        choice(name: 'ACTION', choices: ['up', 'verify', 'status', 'restart', 'stop', 'logs'],
+               description: 'up = khởi động + chờ healthy + kiểm tra DB (giữ dữ liệu). Không có thao tác xoá volume.')
+    }
+
+    environment {
+        PATH = "/usr/local/bin:/opt/homebrew/bin:${env.PATH}"
+    }
+
+    stages {
+        stage('Docker infra') {
+            steps {
+                sh 'chmod +x ci/scripts/*.sh'
+                sh "ci/scripts/infra.sh ${params.ACTION}"
+            }
+        }
+    }
+
+    post {
+        success { script { currentBuild.description = "infra ${params.ACTION} ✓" } }
+        failure { script { currentBuild.description = "infra ${params.ACTION} ✗" } }
+    }
+}

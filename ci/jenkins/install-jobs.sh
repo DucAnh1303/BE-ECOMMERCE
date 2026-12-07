@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ──────────────────────────────────────────────────────────────────────────────
 # Tạo các job Jenkins cho ShopDA trên máy local (ghi thẳng vào $JENKINS_HOME/jobs):
-#   ShopDA/all, ShopDA/auth, ShopDA/product, ShopDA/order, ShopDA/notice, ShopDA/gateway
+#   ShopDA/infra (docker DB/Redis/Kafka), ShopDA/all, ShopDA/{auth,product,order,notice,gateway}
 # Tất cả dùng chung Jenkinsfile ở gốc repo (một nguồn), tên job quyết định service.
 # Đồng thời chuẩn bị thư mục deploy $SHOPDA_DEPLOY_DIR (mặc định ~/shopda-deploy).
 #
@@ -21,7 +21,7 @@ JENKINS_HOME="${JENKINS_HOME:-$HOME/.jenkins}"
 JENKINS_LABEL="${JENKINS_LABEL:-local.jenkins}"
 DEPLOY_ROOT="${SHOPDA_DEPLOY_DIR:-$HOME/shopda-deploy}"
 FOLDER="ShopDA"
-JOBS="all auth product order notice gateway"
+JOBS="infra all auth product order notice gateway"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -62,7 +62,11 @@ XML
 
 # ─── Pipeline jobs ────────────────────────────────────────────────────────────
 for job in $JOBS; do
-  if [[ "$job" == all ]]; then
+  script_path="Jenkinsfile"
+  if [[ "$job" == infra ]]; then
+    script_path="ci/jenkins/Jenkinsfile.infra"
+    desc="Chạy riêng hạ tầng docker: Postgres auth_db, MySQL product_db + order_db, Redis, Kafka (giữ nguyên dữ liệu, project compose 'docker')."
+  elif [[ "$job" == all ]]; then
     desc="Build song song cả 5 service, deploy theo thứ tự auth → product/order/notice → gateway."
   else
     desc="Chỉ build + restart service '$job'. Các service khác không bị ảnh hưởng."
@@ -90,7 +94,7 @@ for job in $JOBS; do
       <submoduleCfg class="empty-list"/>
       <extensions/>
     </scm>
-    <scriptPath>Jenkinsfile</scriptPath>
+    <scriptPath>$script_path</scriptPath>
     <lightweight>true</lightweight>
   </definition>
   <triggers/>

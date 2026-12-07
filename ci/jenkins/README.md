@@ -89,3 +89,4 @@ ci/scripts/service.sh check-infra            # Postgres/MySQL/Redis/Kafka
 | `[auth] Thiếu .../secrets/private_key.pem` | Chạy `ci/jenkins/install-jobs.sh` (tự copy key), hoặc copy tay key vào thư mục đó |
 | `Hạ tầng chưa đủ` | `docker compose -f docker/docker-compose.yml up -d`, hoặc bật `START_INFRA` |
 | `java_home: Unable to find any JVMs matching version "21"` | Cài JDK 21 (máy hiện đã có Corretto 21) |
+| `FileNotFoundException ... (Operation not permitted)` khi ghi log/file | macOS chặn Jenkins (process nền) truy cập `~/Documents`, `~/Desktop`, `~/Downloads`. Mọi đường dẫn runtime phải đọc từ env (`LOG_BASE_DIR`…). `service.sh` đặt log ở `~/shopda-deploy/logs/<Service>_Logs` |

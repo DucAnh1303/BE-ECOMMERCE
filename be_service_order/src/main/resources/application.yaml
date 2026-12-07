@@ -79,7 +79,8 @@ management:
 # ─── Logging ─────────────────────────────────────────────────────────────────
 logging:
   file:
-    path: /Users/aidenphung/Documents/ShopDA/Log_BE/Order_Logs
+    # Thư mục gốc log: env LOG_BASE_DIR (Jenkins đặt ~/shopda-deploy/logs); mặc định cho IDE: ~/Documents/ShopDA/Log_BE
+    path: ${LOG_BASE_DIR:${user.home}/Documents/ShopDA/Log_BE}/Order_Logs
   level:
     root: INFO
     com.service.order: DEBUG

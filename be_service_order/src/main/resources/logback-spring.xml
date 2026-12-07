@@ -5,7 +5,7 @@
          📌 Properties
     ══════════════════════════════════════════════════════════════ -->
 
-    <springProperty scope="context" name="LOG_PATH" source="logging.file.path" defaultValue="/Users/aidenphung/Documents/ShopDA/Log_BE/Order_Logs" />
+    <springProperty scope="context" name="LOG_PATH" source="logging.file.path" defaultValue="logs" />
     <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="ORDER-SERVICE" />
 
     <property name="FILE_PATTERN"    value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%logger{36}] - %msg%n" />

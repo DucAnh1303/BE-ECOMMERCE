@@ -120,5 +120,5 @@ Cơ chế saga:
 - Việc tạo đơn bị giới hạn tốc độ bởi rate limiter `orderCreate` của Resilience4j.
 - Auth và product có message i18n trong `resources/i18n/messages_{vi,en}.properties` (chọn theo header `Accept-Language`, mặc định tiếng Anh).
 - Schema được quản lý bằng JPA `ddl-auto: update`; không có migration. Dữ liệu mẫu của product ở `resources/sql/data.sql`.
-- `logging.file.path` được hard-code thành đường dẫn tuyệt đối `/Users/aidenphung/Documents/ShopDA/Log_BE/*`.
+- `logging.file.path` = `${LOG_BASE_DIR:${user.home}/Documents/ShopDA/Log_BE}/<Service>_Logs`. Chạy từ IDE thì log vào `~/Documents/ShopDA/Log_BE`. Jenkins (`service.sh`) đặt `LOG_BASE_DIR=~/shopda-deploy/logs`, vì macOS chặn process nền ghi vào `~/Documents` (lỗi "Operation not permitted"). **Không** hard-code đường dẫn tuyệt đối dưới `~/Documents`, `~/Desktop` hay `~/Downloads`.
 - Comment trong code và log message chủ yếu bằng tiếng Việt.

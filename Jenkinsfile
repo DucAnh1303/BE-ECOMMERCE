@@ -51,7 +51,7 @@ pipeline {
         booleanParam(name: 'RUN_TESTS', defaultValue: false,
                      description: 'Chạy ./gradlew build (có test). Test hiện cần hạ tầng docker đang chạy.')
         booleanParam(name: 'START_INFRA', defaultValue: false,
-                     description: 'Chạy docker compose up -d (Postgres, MySQL x2, Redis, Kafka) trước khi deploy')
+                     description: 'Gọi job ShopDA/infra (ACTION=up) để khởi động Postgres, MySQL x2, Redis, Kafka trước khi deploy')
     }
 
     environment {
@@ -120,10 +120,13 @@ pipeline {
             steps {
                 script {
                     if (params.START_INFRA) {
-                        sh 'docker compose -f docker/docker-compose.yml up -d'
+                        // Hạ tầng chạy bằng job riêng ShopDA/infra (cùng folder với job hiện tại)
+                        def folder = env.JOB_NAME.contains('/') ? env.JOB_NAME.substring(0, env.JOB_NAME.lastIndexOf('/') + 1) : ''
+                        build job: "/${folder}infra", parameters: [string(name: 'ACTION', value: 'up')], wait: true
                     }
                 }
-                sh 'ci/scripts/service.sh check-infra'
+                // Kiểm tra thật từng DB (auth_db, product_db, order_db), Redis, Kafka
+                sh 'ci/scripts/infra.sh verify'
             }
         }
 

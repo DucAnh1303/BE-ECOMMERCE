@@ -6,7 +6,7 @@
     ══════════════════════════════════════════════════════════════ -->
 
     <!-- Đọc từ application.yaml: logging.file.path -->
-    <springProperty scope="context" name="LOG_PATH" source="logging.file.path" defaultValue="/Users/aidenphung/Documents/ShopDA/Log_BE/Auth_Logs" />
+    <springProperty scope="context" name="LOG_PATH" source="logging.file.path" defaultValue="logs" />
 
     <!-- Tên service (đọc từ spring.application.name) -->
     <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="AUTH-SERVICE" />

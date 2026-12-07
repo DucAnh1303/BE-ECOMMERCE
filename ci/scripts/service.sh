@@ -111,6 +111,11 @@ start_svc() {
   [[ -f "$SVC_HOME/service.env" ]] && . "$SVC_HOME/service.env"
   set +a
 
+  # Log ghi ra ngoài ~/Documents: macOS (TCC) chặn process chạy nền như Jenkins truy cập
+  # ~/Documents, ~/Desktop, ~/Downloads → "Operation not permitted".
+  export LOG_BASE_DIR="${LOG_BASE_DIR:-$DEPLOY_ROOT/logs}"
+  mkdir -p "$LOG_BASE_DIR"
+
   # Auth cần private key RSA; key bị gitignore nên jar build từ Git không chứa key.
   if [[ "$svc" == auth && -z "${JWT_PRIVATE_KEY_LOCATION:-}" ]]; then
     local key="$DEPLOY_ROOT/secrets/private_key.pem"

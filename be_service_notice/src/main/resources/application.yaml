@@ -1,4 +1,8 @@
 spring:
+  profiles:
+    # Không đặt SPRING_PROFILES_ACTIVE (chạy từ IDE) → dùng profile local (application-local.yaml).
+    # CI/prod: ci/scripts/service.sh đặt SPRING_PROFILES_ACTIVE=prod, secrets bắt buộc qua env.
+    default: local
   application:
     name: NOTICE-SERVICE
 
@@ -31,9 +35,8 @@ notice:
     # Endpoint native WebSocket:  ws://host:8086/ws/notice
     # Endpoint SockJS fallback:   http://host:8086/ws/notice/sockjs
     endpoint: /ws/notice
-    allowed-origin-patterns:
-      - http://localhost:*
-      - http://127.0.0.1:*
+    # Origin FE được phép handshake WebSocket (phân tách bằng dấu phẩy)
+    allowed-origin-patterns: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
     # Heartbeat 2 chiều (ms): [server gửi → client, server mong nhận ← client]
     # Client không gửi heartbeat quá ~3 chu kỳ → broker tự đóng session.
     heartbeat-server-send: 10000
@@ -49,6 +52,9 @@ notice:
 app:
   auth-service:
     url: ${AUTH_SERVICE_URL:http://localhost:8089}
+  internal:
+    # Token dùng chung cho service gọi /internal/notice/** (header X-Internal-Token). Bắt buộc qua env.
+    token: ${INTERNAL_API_TOKEN}
 
 jwt:
   issuer: ${JWT_ISSUER:shopda-auth}
@@ -65,7 +71,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info, metrics
+        include: health
 
 # ─── Logging ─────────────────────────────────────────────────────────────────
 logging:

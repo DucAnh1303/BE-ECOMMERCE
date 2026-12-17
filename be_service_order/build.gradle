@@ -39,7 +39,6 @@ dependencies {
 
 	// Spring Cloud
 // Eureka client removed – using static URLs in Feign clients (configure `url` attribute in @FeignClient)
-	implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
 
 	// JWT (RS256 verify bằng public key từ JWKS)
 	implementation 'io.jsonwebtoken:jjwt-api:0.12.6'

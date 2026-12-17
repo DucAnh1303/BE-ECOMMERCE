@@ -21,15 +21,33 @@ controller  →  service  →  repository  →  entity
 - Không được: controller gọi repository; entity bị trả ra controller; service A tiêm repository thuộc domain B mà bỏ qua service B. Trường hợp đọc đơn giản thì chấp nhận được.
 - Kafka consumer chỉ parse message rồi gọi service. Logic nằm ở service.
 
-## 3. Package (theo service hiện có)
+## 3. Package (theo domain, mọi service cùng một bố cục)
 
-| Service | controller | service | repository | entity | DTO / request | lỗi |
-|---|---|---|---|---|---|---|
-| auth | `controller` | `service` | `repository` | `entity` | `model/dto`, `model/request`, `response` | `exception` |
-| product | `controller` | `service` | `repository` | `module/entity` | `module/dto/<domain>` | `exception` |
-| order | `controller` | `service/<domain>` | `repository` | `entity` | `dto` | `exception` |
+```
+<package gốc>/
+├── common/
+│   ├── error/        ErrorCode, BusinessException, ErrorResponse, GlobalExceptionHandler
+│   ├── i18n/         MessageConfig (MessageSource + LocaleResolver + validator dịch {validation.*})
+│   ├── paging/       PageQuery (request), PageResponse (record)
+│   ├── persistence/  BaseEntity, LikePatterns (product) — auth có BaseEntity riêng
+│   └── web/          Caller (order, product): danh tính lấy từ X-User-*
+├── config/           security/jwt, kafka, swagger, properties
+├── messaging/        SagaTopics, event/, outbox/, idempotency/ (order, product)
+└── <domain>/         vd. order, product, category, image, stock, auth, user, vendorapproval, notification
+    ├── api/              <Domain>Controller, request/, response/
+    ├── application/      <Domain>Service, job/sweeper, @ConfigurationProperties của domain
+    ├── domain/           <Domain>Entity, enum
+    └── infrastructure/   <Domain>Repository, kafka/ (producer/consumer của domain)
+```
 
-Thêm domain mới thì đặt class vào đúng các package trên. Không tạo cấu trúc package kiểu khác.
+| Service | Package gốc | Domain hiện có |
+|---|---|---|
+| auth | `web.com.auth` | `auth`, `user`, `vendorapproval` |
+| product | `com.service.product` | `product`, `category`, `image`, `stock` |
+| order | `com.service.order` | `order` |
+| notice | `com.service.notice.notice` | `notification` (+ `security`, `websocket`) |
+
+Thêm domain mới thì tạo thư mục `<domain>/` với bốn tầng trên. Không tạo cấu trúc package kiểu khác.
 
 ## 4. Đặt tên
 

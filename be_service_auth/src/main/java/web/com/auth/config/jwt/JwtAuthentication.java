@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import web.com.auth.model.dto.UserDto;
+import web.com.auth.user.api.response.UserDto;
 
 import java.util.Date;
 import java.util.HashMap;
@@ -104,6 +104,18 @@ public class JwtAuthentication {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+    }
+
+    /**
+     * Parse token kể cả khi đã hết hạn (chữ ký và issuer vẫn được kiểm tra).
+     * Dùng khi logout: token hết hạn vẫn cần biết subject/jti để dọn phiên.
+     */
+    public Claims parseAllowExpired(String token) {
+        try {
+            return parse(token);
+        } catch (io.jsonwebtoken.ExpiredJwtException e) {
+            return e.getClaims();
+        }
     }
 
     public boolean isRefreshToken(String token) {

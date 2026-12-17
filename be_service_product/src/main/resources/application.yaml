@@ -1,6 +1,8 @@
 spring:
   profiles:
-    active: dev
+    # Không đặt SPRING_PROFILES_ACTIVE (chạy từ IDE) → dùng profile local (application-local.yaml).
+    # CI/prod: ci/scripts/service.sh đặt SPRING_PROFILES_ACTIVE=prod, secrets bắt buộc qua env.
+    default: local
   application:
     name: PRODUCT-SERVICE
   servlet:
@@ -9,13 +11,13 @@ spring:
       max-request-size: 10MB
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/product_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true}
-    username: ${DB_USERNAME:product}
-    password: ${DB_PASSWORD:password}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
@@ -23,18 +25,6 @@ spring:
   # ─── Kafka ──────────────────────────────────────────────────────────────────
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:localhost:9094}
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-    consumer:
-      group-id: product-service-group
-      auto-offset-reset: earliest
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.trusted.packages: "*"
-        spring.json.use.type.headers: false
-        spring.json.value.default.type: "java.util.Map"
 
   # ─── Redis (Blacklist token check) ──────────────────────────────────────────
   data:
@@ -50,8 +40,16 @@ server:
 app:
   auth-service:
     url: ${AUTH_SERVICE_URL:http://localhost:8089}
-  order-service:
-    url: ${ORDER_SERVICE_URL:http://localhost:8087}
+  cors:
+    # Danh sách origin FE được phép (phân tách bằng dấu phẩy), không dùng "*"
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  # reservation-ttl phải giống order; product chỉ tự thu hồi sau reservation-ttl + release-grace
+  saga:
+    reservation-ttl: ${SAGA_RESERVATION_TTL:15m}
+    release-grace: ${SAGA_RELEASE_GRACE:5m}
+    sweep-interval: ${SAGA_SWEEP_INTERVAL:30s}
+  outbox:
+    poll-interval: ${OUTBOX_POLL_INTERVAL:500ms}
 
 # ─── JWT (RS256 – verify bằng public key lấy từ JWKS của AUTH-SERVICE) ────────
 jwt:
@@ -75,9 +73,12 @@ logging:
     # Thư mục gốc log: env LOG_BASE_DIR (Jenkins đặt ~/shopda-deploy/logs); mặc định cho IDE: ~/Documents/ShopDA/Log_BE
     path: ${LOG_BASE_DIR:${user.home}/Documents/ShopDA/Log_BE}/Product_Logs
 
-#eureka:
-#  client:
-#    service-url:
-#      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
-#  instance:
-#    prefer-ip-address: true
+# ─── Actuator ────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

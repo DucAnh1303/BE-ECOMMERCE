@@ -27,7 +27,6 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.16'
-	implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
 
 	// JWT (RS256 verify bằng public key từ JWKS)
 	implementation 'io.jsonwebtoken:jjwt-api:0.12.6'

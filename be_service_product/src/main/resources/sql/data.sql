@@ -1,10 +1,10 @@
 -- Insert categories
-INSERT INTO tb_category (cate_code, cate_name, cate_des, create_time, update_time)
-VALUES ('ELECTRONICS', 'Điện tử', 'Các sản phẩm điện tử, công nghệ', NOW(), NOW()),
-       ('FASHION', 'Thời trang', 'Quần áo, phụ kiện thời trang', NOW(), NOW()),
-       ('HOME_APPLIANCES', 'Gia dụng', 'Đồ gia dụng, thiết bị nhà bếp', NOW(), NOW()),
-       ('FOOTWEAR', 'Giày dép', 'Các loại giày dép nam nữ', NOW(), NOW()),
-       ('FOOD', 'Thực phẩm', 'Đồ ăn, thức uống, thực phẩm tươi sống', NOW(), NOW());
+INSERT INTO tb_category (cate_code, cate_name, cate_name_en, cate_des, cate_des_en, create_time, update_time)
+VALUES ('ELECTRONICS', 'Điện tử', 'Electronics', 'Các sản phẩm điện tử, công nghệ', 'Electronics and technology products', NOW(), NOW()),
+       ('FASHION', 'Thời trang', 'Fashion', 'Quần áo, phụ kiện thời trang', 'Clothing and fashion accessories', NOW(), NOW()),
+       ('HOME_APPLIANCES', 'Gia dụng', 'Home Appliances', 'Đồ gia dụng, thiết bị nhà bếp', 'Household goods and kitchen appliances', NOW(), NOW()),
+       ('FOOTWEAR', 'Giày dép', 'Footwear', 'Các loại giày dép nam nữ', "Men's and women's footwear", NOW(), NOW()),
+       ('FOOD', 'Thực phẩm', 'Food', 'Đồ ăn, thức uống, thực phẩm tươi sống', 'Food, beverages and fresh produce', NOW(), NOW());
 
 -- Electronics (category_id = 1)
 INSERT INTO tb_product (pro_name, pro_price, pro_stock, pro_des, pro_img, category_id, create_time, update_time)

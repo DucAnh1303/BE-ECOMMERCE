@@ -1,0 +1,12 @@
+# ─── Profile local: chỉ dùng khi chạy máy dev (IDE / ./gradlew bootRun) ─────────────
+# Giá trị mặc định dưới đây khớp docker/.env.example, KHÔNG phải secret thật.
+# CI/prod chạy với SPRING_PROFILES_ACTIVE=prod nên file này không được nạp.
+spring:
+  datasource:
+    username: ${DB_USERNAME:auth}
+    password: ${DB_PASSWORD:123456}
+
+jwt:
+  rsa:
+    # Sinh bằng be_service_auth/scripts/generate-rsa-keys.sh (file bị gitignore)
+    private-key-location: ${JWT_PRIVATE_KEY_LOCATION:classpath:keys/private_key.pem}

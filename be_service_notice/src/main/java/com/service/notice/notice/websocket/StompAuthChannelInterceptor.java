@@ -1,10 +1,10 @@
 package com.service.notice.notice.websocket;
 
-import com.service.notice.notice.dto.WsError;
+import com.service.notice.notice.notification.domain.WsError;
 import com.service.notice.notice.security.JwtTokenVerifier;
 import com.service.notice.notice.security.StompPrincipal;
 import com.service.notice.notice.security.TokenBlacklistChecker;
-import com.service.notice.notice.topic.BusinessType;
+import com.service.notice.notice.notification.domain.BusinessType;
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;

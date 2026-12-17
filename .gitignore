@@ -52,3 +52,9 @@ out/
 
 ### Claude Code – cấu hình cá nhân ###
 .claude/settings.local.json
+
+### Secrets cấu hình (mẫu ở docker/.env.example, ci/env/*.env.example) ###
+docker/.env
+*.env
+!*.env.example
+**/application-secret*.yaml

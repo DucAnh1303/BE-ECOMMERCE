@@ -2,9 +2,16 @@ server:
   port: 8089
 spring:
   profiles:
-    active: dev
+    # Không đặt SPRING_PROFILES_ACTIVE (chạy từ IDE) → dùng profile local (application-local.yaml).
+    # CI/prod: ci/scripts/service.sh đặt SPRING_PROFILES_ACTIVE=prod, secrets bắt buộc qua env.
+    default: local
   application:
     name: AUTH-SERVICE
+  # Upload ảnh đại diện (PUT /api/v1/user/me/avatar)
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -23,9 +30,9 @@ spring:
         # Kafka down → không treo request đăng ký/duyệt quá 5s
         max.block.ms: 5000
   datasource:
-    url: jdbc:postgresql://localhost:5432/auth_db
-    username: auth
-    password: 123456
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/auth_db}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 20
@@ -51,13 +58,17 @@ jwt:
   issuer: ${JWT_ISSUER:shopda-auth}
   # Mỗi service chỉ chấp nhận token có aud chứa tên service của mình
   audiences: ${JWT_AUDIENCES:ORDER,PRODUCT,NOTICE}
-  accessExp: 3600000
-  refreshExp: 10800000
+  # Thời hạn token (ms). Refresh token hết hạn = phiên kết thúc, FE tự logout
+  accessExp: ${JWT_ACCESS_EXP:3600000}
+  refreshExp: ${JWT_REFRESH_EXP:10800000}
   rsa:
     # PKCS#8 PEM. Production: JWT_PRIVATE_KEY_LOCATION=file:/run/secrets/private_key.pem
-    private-key-location: ${JWT_PRIVATE_KEY_LOCATION:classpath:keys/private_key.pem}
+    private-key-location: ${JWT_PRIVATE_KEY_LOCATION}
 
 app:
+  cors:
+    # Danh sách origin FE được phép (phân tách bằng dấu phẩy), không dùng "*"
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   vendor-approval:
     # false = vendor đăng ký xong được ACTIVE ngay (tắt luồng duyệt)
     enabled: ${VENDOR_APPROVAL_ENABLED:true}
@@ -67,9 +78,12 @@ app:
     # Thông tin liên hệ ADMIN hiển thị cho vendor bị từ chối / đang chờ duyệt
     support-contact: ${VENDOR_APPROVAL_SUPPORT_CONTACT:admin@shopda.local}
 
-#eureka:
-#  client:
-#    service-url:
-#      defaultZone: http://localhost:8761/eureka
-
-
+# ─── Actuator ────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

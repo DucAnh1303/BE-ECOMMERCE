@@ -1,7 +1,7 @@
 package com.service.notice.notice.websocket;
 
 import com.service.notice.notice.security.StompPrincipal;
-import com.service.notice.notice.topic.BusinessType;
+import com.service.notice.notice.notification.domain.BusinessType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;

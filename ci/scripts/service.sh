@@ -6,8 +6,9 @@
 #   app.jar       jar đang chạy (copy từ build, nên build lại không ảnh hưởng process đang chạy)
 #   app.pid       pid của process
 #   console.log   stdout/stderr của lần chạy gần nhất
-#   service.env   (tuỳ chọn) biến môi trường riêng của service, ví dụ DB_PASSWORD=...
-# Biến môi trường dùng chung cho mọi service: $SHOPDA_DEPLOY_DIR/common.env (tuỳ chọn).
+#   service.env   biến môi trường riêng của service, ví dụ DB_PASSWORD=... (mẫu: ci/env/<service>.env.example)
+# Biến môi trường dùng chung cho mọi service: $SHOPDA_DEPLOY_DIR/common.env (mẫu: ci/env/common.env.example).
+# Service chạy với SPRING_PROFILES_ACTIVE=prod (mặc định) nên secrets bắt buộc phải có trong các file này.
 #
 # Cách dùng:
 #   ci/scripts/service.sh restart <service> <path/to/app.jar>
@@ -110,6 +111,10 @@ start_svc() {
   # shellcheck disable=SC1091
   [[ -f "$SVC_HOME/service.env" ]] && . "$SVC_HOME/service.env"
   set +a
+
+  # Mặc định chạy profile prod: không nạp application-local.yaml, secrets (DB_PASSWORD,
+  # INTERNAL_API_TOKEN, ...) bắt buộc có trong common.env/service.env, thiếu thì service không khởi động.
+  export SPRING_PROFILES_ACTIVE="${SPRING_PROFILES_ACTIVE:-prod}"
 
   # Log ghi ra ngoài ~/Documents: macOS (TCC) chặn process chạy nền như Jenkins truy cập
   # ~/Documents, ~/Desktop, ~/Downloads → "Operation not permitted".

@@ -1,17 +1,17 @@
 package com.service.notice.notice.websocket;
 
 import com.service.notice.notice.config.WebSocketProperties;
-import com.service.notice.notice.dto.WsError;
-import com.service.notice.notice.dto.WsPayloads.AckRequest;
-import com.service.notice.notice.dto.WsPayloads.AckResponse;
-import com.service.notice.notice.dto.WsPayloads.Channel;
-import com.service.notice.notice.dto.WsPayloads.Ping;
-import com.service.notice.notice.dto.WsPayloads.Pong;
-import com.service.notice.notice.dto.WsPayloads.RegisterRequest;
-import com.service.notice.notice.dto.WsPayloads.RegisterResponse;
-import com.service.notice.notice.dto.WsPayloads.Welcome;
+import com.service.notice.notice.notification.domain.WsError;
+import com.service.notice.notice.notification.domain.WsPayloads.AckRequest;
+import com.service.notice.notice.notification.domain.WsPayloads.AckResponse;
+import com.service.notice.notice.notification.domain.WsPayloads.Channel;
+import com.service.notice.notice.notification.domain.WsPayloads.Ping;
+import com.service.notice.notice.notification.domain.WsPayloads.Pong;
+import com.service.notice.notice.notification.domain.WsPayloads.RegisterRequest;
+import com.service.notice.notice.notification.domain.WsPayloads.RegisterResponse;
+import com.service.notice.notice.notification.domain.WsPayloads.Welcome;
 import com.service.notice.notice.security.StompPrincipal;
-import com.service.notice.notice.topic.BusinessType;
+import com.service.notice.notice.notification.domain.BusinessType;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -17,10 +17,12 @@
   - Vi phạm thì trả `404 NOT_FOUND`, để không lộ là resource tồn tại. Chỉ trả `403 ACCESS_DENIED` khi resource vốn đã công khai.
   - **Không bao giờ** lấy `userId` để xác định chủ sở hữu từ body, query hay path do client gửi.
 - Danh tính chỉ lấy từ header `X-User-*` đã được `UserHeaderRequestWrapper` ghi đè. Không tự parse JWT trong controller hay service.
+- Token/phiên chỉ lưu Redis có TTL (xem CLAUDE.md → Auth). Kiểm tra blacklist lỗi Redis thì cho qua (ưu tiên khả dụng); thao tác ghi phiên (login/refresh/logout) lỗi Redis thì trả 503, không cấp token.
+- 401 phải có `error` cụ thể (`TOKEN_EXPIRED`, `TOKEN_REVOKED`, `INVALID_TOKEN`...) và không chứa message gốc của exception.
 - Thay đổi logic JWT (`JwtTokenVerifier`, `JwtAuthenticationFilter`, `TokenBlacklistChecker`, `JwksPublicKeyProvider`, `UserHeaderRequestWrapper`) phải được lặp lại ở **cả** product, order và notice. Gateway không xác thực.
 - Endpoint `/internal/**` (service gọi service):
   - Không route qua gateway.
-  - Vẫn phải yêu cầu JWT, hoặc service token có `aud` đúng, hoặc tối thiểu là shared secret header đọc từ env.
+  - Vẫn phải yêu cầu JWT, hoặc service token có `aud` đúng, hoặc tối thiểu là shared secret header đọc từ env (notice: `X-Internal-Token` = `INTERNAL_API_TOKEN`, so sánh constant-time).
   - Không được `permitAll`.
 - Webhook từ bên ngoài (cổng thanh toán): phải verify chữ ký HMAC hoặc secret, kiểm tra timestamp chống replay và xử lý idempotent theo `transactionId`.
 
@@ -50,7 +52,9 @@
 
 ## 4. Secrets & cấu hình
 
-- Secret (mật khẩu DB, key, token, webhook secret) đặt qua biến môi trường `${ENV_NAME:dev-default}`. **Không** commit secret thật. Giá trị default chỉ dùng cho local.
+- Secret (mật khẩu DB, key, token, webhook secret) trong `application.yaml` viết `${ENV_NAME}` **không có default**. Giá trị dev đặt ở `application-local.yaml` (profile `local`). **Không** commit secret thật; mẫu env ở `docker/.env.example`, `ci/env/*.env.example`.
+- CORS: chỉ whitelist qua `app.cors.allowed-origins` (env `APP_CORS_ALLOWED_ORIGINS`). Không dùng `"*"` cùng `allowCredentials(true)`.
+- Actuator chỉ expose `health`, không `show-details`.
 - **Không** đọc, in ra, sửa hay commit `**/keys/private_key.pem`. Cặp khoá sinh bằng `be_service_auth/scripts/generate-rsa-keys.sh`.
 - Không đưa secret vào log, exception message, Swagger example hay event Kafka.
 
@@ -72,15 +76,11 @@
 
 ## 7. Phụ thuộc giữa các service
 
-- Feign client phải đặt timeout và chuyển tiếp header auth (`FeignClientInterceptor`). Lỗi của service phụ thuộc thì map sang `503 SERVICE_UNAVAILABLE`, không để lộ 500 gốc.
+- Hiện không có HTTP đồng bộ giữa các service nghiệp vụ (đã gỡ Feign). Nếu thêm client HTTP thì phải đặt timeout và chuyển tiếp header auth. Lỗi của service phụ thuộc thì map sang `503 SERVICE_UNAVAILABLE`, không để lộ 500 gốc.
 - Không tin dữ liệu giá, tồn kho do client gửi. Server phải lấy lại từ nguồn (product-service) trước khi tính tiền.
 
 ## Lỗ hổng đã biết trong code hiện tại (đừng nhân bản, chỉ sửa khi user yêu cầu)
 
-- CORS ở mọi service dùng `allowedOriginPatterns("*")` cùng `allowCredentials(true)`. Nên chuyển sang whitelist domain FE qua env.
-- `be_service_auth/.../application.yaml` hard-code mật khẩu DB `123456`.
-- `/internal/notice/**` không có Spring Security, ai gọi thẳng được port 8086 đều dùng được.
 - `POST /api/v1/order/{orderId}/confirm-payment` không verify chữ ký webhook.
-- `GET /api/v1/order/{orderId}` không kiểm tra ownership (IDOR).
-- `OrderService.createOrder` tính `totalAmount`/`subtotal` từ `unitPrice` do client gửi trong `CreateOrderRequest`.
-- `UserRequest.role` do client gửi. Service đã giới hạn chỉ cho `USER`/`SELLER_VENDOR`, nên giữ nguyên ràng buộc đó khi sửa `UserService`.
+- `OrderCreateRequest` vẫn nhận `unitPrice` do client gửi ("giá đã thấy"). Product kiểm tra lại với `proPrice` khi giữ hàng (`PRICE_CHANGED`), nên không tính sai tiền; giữ nguyên bước kiểm tra này khi sửa saga.
+- `UserCreateRequest.role` do client gửi. Service chỉ cho `USER`/`SELLER_VENDOR` (ADMIN tạo hộ mới được role khác), giữ nguyên ràng buộc đó khi sửa `UserService`.

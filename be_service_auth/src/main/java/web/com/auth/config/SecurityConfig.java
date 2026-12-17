@@ -2,6 +2,7 @@ package web.com.auth.config;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -19,6 +20,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import lombok.AllArgsConstructor;
+import web.com.auth.config.jwt.JwtAuthErrorEntryPoint;
 import web.com.auth.config.jwt.JwtFilter;
 
 @AllArgsConstructor
@@ -28,33 +30,31 @@ import web.com.auth.config.jwt.JwtFilter;
 public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
+    private final JwtAuthErrorEntryPoint authErrorEntryPoint;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
         return http
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .cors(cors -> { }) // dùng bean corsConfigurationSource bên dưới
                 .csrf(AbstractHttpConfigurer::disable)
+                .exceptionHandling(e -> e.authenticationEntryPoint(authErrorEntryPoint))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
+                                // Logout tự xử lý token (kể cả đã hết hạn) để dọn phiên trên Redis
+                                "/api/v1/auth/logout",
                                 "/api/v1/auth/validate",
                                 "/api/v1/auth/.well-known/**",
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/api-docs/**").permitAll()
-                        // User endpoints:
-                        // - List (/api/v1/user, /api/v1/auth/user): chỉ ADMIN mới được truy cập
-                        // - Detail, Create, Update: tất cả
-                        .requestMatchers(HttpMethod.GET, "/api/v1/user", "/api/v1/auth/user").hasAnyAuthority("ADMIN", "ROLE_ADMIN")
-                        // Duyệt tài khoản vendor: chỉ ADMIN (phải khai báo trước các rule permitAll "/api/v1/user/*")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/user/vendor-approvals", "/api/v1/auth/user/vendor-approvals").hasAnyAuthority("ADMIN", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/user/*/approve", "/api/v1/user/*/reject",
-                                "/api/v1/auth/user/*/approve", "/api/v1/auth/user/*/reject").hasAnyAuthority("ADMIN", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/user/detail", "/api/v1/user/*", "/api/v1/auth/user/detail", "/api/v1/auth/user/*").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/user", "/api/v1/auth/user").permitAll()
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/user/*", "/api/v1/auth/user/*").permitAll()
+                        // Đăng ký tài khoản: public. Mọi endpoint /api/v1/user khác cần đăng nhập;
+                        // quyền ADMIN kiểm tra bằng @PreAuthorize ở controller.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/user").permitAll()
+                        // Ảnh đại diện hiển thị bằng thẻ <img> (không gửi được Bearer token)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/user/*/avatar").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
@@ -62,10 +62,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origins}") List<String> allowedOrigins) {
+        // Whitelist origin FE qua env APP_CORS_ALLOWED_ORIGINS (không dùng "*" cùng allowCredentials)
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(true);
-        config.setAllowedOriginPatterns(List.of("*"));
+        config.setAllowedOrigins(allowedOrigins);
         config.setAllowedHeaders(List.of("*"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

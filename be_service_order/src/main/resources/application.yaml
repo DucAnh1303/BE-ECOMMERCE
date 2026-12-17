@@ -1,12 +1,14 @@
 spring:
   profiles:
-    active: dev
+    # Không đặt SPRING_PROFILES_ACTIVE (chạy từ IDE) → dùng profile local (application-local.yaml).
+    # CI/prod: ci/scripts/service.sh đặt SPRING_PROFILES_ACTIVE=prod, secrets bắt buộc qua env.
+    default: local
   application:
     name: ORDER-SERVICE
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3307/order_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true}
-    username: ${DB_USERNAME:order_user}
-    password: ${DB_PASSWORD:order_pass}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 20
@@ -18,18 +20,12 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
+        # Nạp items của nhiều đơn bằng 1 câu IN (...) thay vì N+1 khi trả danh sách phân trang
+        default_batch_fetch_size: 50
 
   # ─── Kafka ──────────────────────────────────────────────────────────────────
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:localhost:9094}
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-    consumer:
-      group-id: order-service-group
-      auto-offset-reset: earliest
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
   # ─── Redis (Blacklist token check) ──────────────────────────────────────────
   data:
     redis:
@@ -40,14 +36,6 @@ spring:
 
 server:
   port: 8087
-
-## ─── Eureka ─────────────────────────────────────────────────────────────────
-#eureka:
-#  client:
-#    service-url:
-#      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
-#  instance:
-#    prefer-ip-address: true
 
 # ─── Swagger ─────────────────────────────────────────────────────────────────
 springdoc:
@@ -61,7 +49,7 @@ resilience4j:
   ratelimiter:
     instances:
       orderCreate:
-        limit-for-period: 100
+        limit-for-period: ${ORDER_CREATE_RATE_LIMIT:100}
         limit-refresh-period: 1s
         timeout-duration: 0
         register-health-indicator: true
@@ -71,10 +59,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info, metrics
+        include: health
   endpoint:
     health:
-      show-details: always
+      show-details: never
 
 # ─── Logging ─────────────────────────────────────────────────────────────────
 logging:
@@ -90,6 +78,16 @@ logging:
 app:
   auth-service:
     url: ${AUTH_SERVICE_URL:http://localhost:8089}
+  cors:
+    # Danh sách origin FE được phép (phân tách bằng dấu phẩy), không dùng "*"
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  # Thời hạn saga: phải giống nhau ở order và product (cùng env SAGA_*)
+  saga:
+    reservation-ttl: ${SAGA_RESERVATION_TTL:15m}
+    pending-timeout: ${SAGA_PENDING_TIMEOUT:5m}
+    sweep-interval: ${SAGA_SWEEP_INTERVAL:30s}
+  outbox:
+    poll-interval: ${OUTBOX_POLL_INTERVAL:500ms}
 
 # ─── JWT (RS256 – verify bằng public key lấy từ JWKS của AUTH-SERVICE) ────────
 jwt:

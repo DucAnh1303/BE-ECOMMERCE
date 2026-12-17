@@ -1,0 +1,7 @@
+# ─── Profile local: chỉ dùng khi chạy máy dev (IDE / ./gradlew bootRun) ─────────────
+# Giá trị mặc định dưới đây khớp docker/.env.example, KHÔNG phải secret thật.
+# CI/prod chạy với SPRING_PROFILES_ACTIVE=prod nên file này không được nạp.
+spring:
+  datasource:
+    username: ${DB_USERNAME:order_user}
+    password: ${DB_PASSWORD:order_pass}

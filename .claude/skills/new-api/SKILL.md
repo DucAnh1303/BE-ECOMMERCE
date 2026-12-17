@@ -19,7 +19,7 @@ Xác định và ghi ngắn gọn cho user. Chỉ hỏi những gì không suy r
 
 ## Bước 1 — Đọc code mẫu cùng service
 
-- Đọc một controller, service và DTO có sẵn của **chính service đó**. Đọc `exception/` để biết tên enum lỗi, exception và class phân trang.
+- Đọc một controller, service và DTO có sẵn của **chính service đó**. Đọc `common/error/` và `common/paging/` để biết enum lỗi, exception và class phân trang (`PageQuery`/`PageResponse`).
 - Đọc `SecurityConfig` của service.
 
 ## Bước 2 — Entity & Repository (nếu có dữ liệu mới)
@@ -32,7 +32,7 @@ Xác định và ghi ngắn gọn cho user. Chỉ hỏi những gì không suy r
 - `XxxCreateRequest` / `XxxUpdateRequest`:
   - Bean Validation đầy đủ (chuỗi có `@Size(max)`).
   - **Không** có `id`, `userId`, `status`, các field tiền đã tính.
-- `XxxSearch extends <PageRequest của service>`: các filter tường minh.
+- `XxxSearch extends PageQuery`: các filter tường minh.
 - `XxxResponse`: liệt kê field tường minh, kèm `static from(XxxEntity)`.
 
 ## Bước 4 — Mã lỗi & i18n

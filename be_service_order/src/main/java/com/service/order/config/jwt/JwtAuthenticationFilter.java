@@ -53,21 +53,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             user = tokenVerifier.verify(token);
             if (user != null && blacklistChecker.isRevoked(user.jti())) {
                 log.warn("JWT is blacklisted (jti={}) for user {}", user.jti(), user.userName());
-                sendUnauthorized(response, "Token has been revoked");
+                sendUnauthorized(response, "TOKEN_REVOKED", "Phiên đăng nhập đã bị thu hồi, vui lòng đăng nhập lại");
                 return;
             }
         } catch (io.jsonwebtoken.ExpiredJwtException e) {
-            log.warn("JWT expired: {}", e.getMessage());
-            sendUnauthorized(response, "Token has expired");
+            log.debug("JWT hết hạn: {}", e.getMessage());
+            sendUnauthorized(response, "TOKEN_EXPIRED", "Phiên đăng nhập đã hết hạn");
             return;
         } catch (JwtException | IllegalArgumentException e) {
             log.warn("JWT verification failed: {}", e.getMessage());
-            sendUnauthorized(response, "Invalid token: " + e.getMessage());
+            sendUnauthorized(response, "INVALID_TOKEN", "Token không hợp lệ");
             return;
         }
 
         if (user == null || user.userName() == null) {
-            sendUnauthorized(response, "Invalid token claims");
+            sendUnauthorized(response, "INVALID_TOKEN", "Token không hợp lệ");
             return;
         }
 
@@ -85,11 +85,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 response);
     }
 
-    private void sendUnauthorized(HttpServletResponse response, String message) throws IOException {
+    /**
+     * 401 theo cấu trúc ErrorResponse. {@code error}: TOKEN_EXPIRED (FE tự refresh rồi gửi lại),
+     * TOKEN_REVOKED / INVALID_TOKEN (FE đăng xuất). Không trả message gốc của exception.
+     */
+    private void sendUnauthorized(HttpServletResponse response, String code, String message) throws IOException {
         SecurityContextHolder.clearContext();
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json;charset=UTF-8");
-        response.getWriter().write(String.format("{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"%s\"}", message));
+        response.getWriter().write(String.format(
+                "{\"timestamp\":\"%s\",\"status\":401,\"error\":\"%s\",\"message\":\"%s\"}",
+                java.time.Instant.now(), code, message));
         response.getWriter().flush();
     }
 }

@@ -20,6 +20,7 @@ Frontend (React + Vite) nằm ở `../FE`, có hướng dẫn riêng trong `../F
 
 ```bash
 # Hạ tầng: Postgres, Redis, 2x MySQL, Kafka (KRaft), Kafka UI ở :8090
+cp -n docker/.env.example docker/.env   # lần đầu
 docker compose -f docker/docker-compose.yml up -d
 
 # Theo từng service (cd vào thư mục service trước)
@@ -80,32 +81,60 @@ Khi thêm một prefix path cấp cao mới, bắt buộc phải thêm route tư
 
   Thay đổi logic JWT thường phải lặp lại ở cả product, order và notice.
 - Controller lấy danh tính người gọi qua `@RequestHeader("X-User-Id")`… Các header này đáng tin chỉ nhờ có wrapper ở trên.
+- **Phiên đăng nhập chỉ nằm trên Redis**, tự hết hạn theo TTL, không lưu DB (`AuthSessionStore`, `TokenBlacklistService`):
 
-**Saga đặt hàng (choreography qua Kafka).** Tên topic và chính sách retry/DLQ được định nghĩa trong `be_service_order/.../config/KafkaConfig.java`:
-1. Order tạo đơn và publish `order.created`.
-2. Product (`ProductKafkaConsumer` → `StockService`) giữ hàng trong kho, rồi publish `order.stock.reserved` hoặc `order.stock.failed`.
-3. Order consume kết quả giữ hàng, rồi publish `order.payment.success` hoặc `order.payment.failed`.
-4. Product consume `order.payment.failed` để hoàn lại số hàng đã giữ.
-5. Notice (`OrderEventNotificationListener`) consume mọi topic của saga và đẩy message STOMP riêng cho từng user. Message nào không có `userId` sẽ bị bỏ qua.
+  | Key | Giá trị | TTL |
+  |---|---|---|
+  | `refresh:<jti>` | username | thời gian còn lại của refresh token |
+  | `refresh_used:<jti>` | username | refresh đã xoay vòng (để phát hiện dùng lại) |
+  | `user_refresh:<username>` | jti refresh hiện tại | như refresh |
+  | `active_token:<username>` | jti access hiện tại | như access |
+  | `blacklist:<jti>` | `revoked` | thời gian còn lại của access token |
 
-Cơ chế saga:
-- Message dùng key là `orderId`, gửi dạng JSON **không có type header**. Mỗi service giữ bản copy riêng của các DTO event (`event/`, `kafka/event/`) hoặc parse thành `Map`/chuỗi thô.
-- Khi đổi cấu trúc một event, phải cập nhật mọi bản copy ở cả phía producer và consumer.
-- Consumer của order dùng manual ack (`MANUAL_IMMEDIATE`), retry 3 lần cách nhau 2s, sau đó đẩy message vào `order.dlq`.
-- Tên topic được hard-code dạng chuỗi trong product và notice, nên phải luôn khớp với `KafkaConfig`.
+  - Mỗi user một phiên: login thu hồi access + refresh cũ.
+  - `/refresh` xoay vòng (GETDEL nguyên tử). Dùng lại refresh đã xoay → thu hồi cả phiên, 401 `REFRESH_TOKEN_REUSED`. Refresh đã bị logout/thay thế → `TOKEN_REVOKED`; hết hạn → `REFRESH_TOKEN_EXPIRED`.
+  - `/logout` là `permitAll` (token có thể đã hết hạn): blacklist access tới khi hết hạn, xoá refresh.
+  - Redis lỗi: login/refresh/logout trả 503; kiểm tra blacklist ở các service thì cho qua (fail-open).
+  - Thời hạn: `JWT_ACCESS_EXP`, `JWT_REFRESH_EXP` (ms, mặc định 1h / 3h).
+  - Bảng cũ `ath_refresh_table` không còn dùng; xoá tay: `DROP TABLE IF EXISTS ath_refresh_table;` (auth_db).
+- 401 luôn có `error`: `TOKEN_EXPIRED` (FE refresh một lần rồi gửi lại), `TOKEN_REVOKED`/`INVALID_TOKEN`/`REFRESH_TOKEN_*` (FE đăng xuất, về trang login). Auth trả qua `JwtAuthErrorEntryPoint`; order/product qua `JwtAuthenticationFilter`. FE chỉ refresh ở `refreshSession()` (`FE/src/api/gatewayClient.js`), có khoá giữa các tab, vì refresh token chỉ dùng được một lần.
+
+**Saga đặt hàng (choreography qua Kafka).** Tên topic nằm ở `messaging/SagaTopics` của **từng** service (order là nguồn chuẩn; product và notice giữ bản copy cùng tên class — đổi tên phải sửa cả ba).
+
+| Topic | Từ → đến | Ý nghĩa |
+|---|---|---|
+| `order.created` | order → product, notice | Đơn mới (`PENDING`), product giữ hàng |
+| `order.stock.reserved` | product → order, notice | Giữ hàng xong → `STOCK_RESERVED`, order gán `reservedUntil` |
+| `order.stock.failed` | product → order, notice | `reasonCode` `OUT_OF_STOCK`/`PRODUCT_NOT_FOUND`/`PRICE_CHANGED`/`INVALID_ORDER` + `reasonParams` → `STOCK_FAILED` |
+| `order.payment.success` | order → product, notice | Đơn `COMPLETED`, product chốt reservation `CONFIRMED` |
+| `order.payment.failed` | order → product, notice | `PAYMENT_FAILED`, product hoàn kho |
+| `order.cancelled` | order → product, notice | User huỷ (kể cả lúc `PENDING`), product hoàn kho hoặc ghi `REJECTED` |
+| `order.expired` | order → product, notice | Quá hạn giữ hàng / chờ product quá lâu → `EXPIRED`, product hoàn kho |
+| `order.stock.released` | product → order, notice | Product tự thu hồi reservation quá hạn (lưới an toàn) → order `EXPIRED` |
+
+Cơ chế (giữ đúng khi sửa saga):
+- **Transactional outbox** (order, product): service **không** gửi Kafka trực tiếp. `OutboxService.enqueue(topic, aggregateId, event)` ghi `tb_outbox_event` trong cùng transaction nghiệp vụ (`Propagation.MANDATORY`), gắn `eventId` (UUID) + `occurredAt`. `OutboxPublisher` (`@Scheduled`, `app.outbox.poll-interval`) khoá lô bằng `SKIP LOCKED`, gửi đồng bộ qua `outboxKafkaTemplate` (value là chuỗi JSON), xong thì `SENT`; lỗi quá `app.outbox.max-attempts` thì `FAILED` (cần xử lý tay).
+- **Idempotent consumer** (order, product): handler gọi `ProcessedEventService.markIfNew(eventId, topic)` trong cùng transaction (`tb_processed_event`); event trùng bị bỏ qua. Order vẫn kiểm tra state machine (`OrderStatus`) và khoá đơn `findByIdForUpdate` khi chuyển trạng thái.
+- **Giữ hàng** (product, `StockService`): `tb_stock_reservation` unique theo `orderId` (RESERVED/CONFIRMED/RELEASED/EXPIRED/FAILED/REJECTED). Khoá sản phẩm `findAllByIdInForUpdate` (theo id tăng dần), kiểm tra giá (`unitPrice` trong event phải bằng `proPrice`) và tồn kho rồi mới trừ. Hoàn kho chỉ khi reservation đang `RESERVED`; release đến trước `order.created` thì ghi `REJECTED` để `order.created` đến sau không trừ kho.
+- **Hết hạn (TTL)** bằng cột DB + job quét, không dùng Redis key-expiry: order `OrderExpiryJob` chuyển `EXPIRED` khi quá `reservedUntil` (`app.saga.reservation-ttl`, mặc định 15m) hoặc `PENDING` quá `app.saga.pending-timeout` (5m). Product `ReservationSweeper` tự hoàn kho sau `reservation-ttl + release-grace` (5m) và phát `order.stock.released`. `pay`/`confirm-payment` trên đơn `EXPIRED` → 409 `ORDER_EXPIRED`; cổng thanh toán báo thành công sau khi hết hạn → `refundRequired=true`, không mở lại đơn. Env: `SAGA_RESERVATION_TTL`, `SAGA_PENDING_TIMEOUT`, `SAGA_RELEASE_GRACE`, `SAGA_SWEEP_INTERVAL` (order và product phải cùng giá trị).
+- `OrderResponse.failReason` là **mã** (`OUT_OF_STOCK`, `PRICE_CHANGED`, `RESERVATION_EXPIRED`, `STOCK_TIMEOUT`, `CANCELLED_BY_USER`, `PAYMENT_DECLINED`...) kèm `failParams`; FE tự diễn giải (`FE/src/services/orderStatus.js`).
+- Message dùng key là `orderId`, JSON **không có type header**; mỗi service giữ bản copy DTO event riêng (`event/`, `kafka/event/`) hoặc parse `JsonNode` (notice). Đổi cấu trúc event phải sửa mọi bản copy.
+- Consumer order/product: manual ack (`MANUAL_IMMEDIATE`), retry 3 lần × 2s rồi vào `order.dlq` / `product.dlq`.
+- Notice (`OrderEventNotificationListener`) consume mọi topic trên và đẩy STOMP tới `/user/queue/order` hoặc `/user/queue/payment`; message không có `userId` bị bỏ qua.
+- Giữ/hoàn kho **chỉ** qua saga. REST stock chỉ còn `POST /api/v1/product/stock/check` (chỉ đọc, cần đăng nhập).
 
 **Duyệt tài khoản người bán (auth → notice qua Kafka).**
 - Trạng thái tài khoản nằm ở cột `tb_user.status` (enum `UserStatus`): `ACTIVE`, `PENDING_APPROVAL`, `REJECTED`. Giá trị `null` là bản ghi cũ (trước khi có tính năng) và được coi là `ACTIVE` qua `UserEntity.getEffectiveStatus()`. Các cột liên quan: `assigned_approver_id`, `reviewed_by`, `reviewed_at`, `reject_reason`.
 - `SELLER_VENDOR` tự đăng ký (`POST /api/v1/user`) → `PENDING_APPROVAL`. Nếu ADMIN tạo hộ tài khoản (request có token ADMIN) hoặc `app.vendor-approval.enabled=false` → `ACTIVE` ngay. Logic nằm trong `VendorApprovalService.initialStatus`.
-- Chặn đăng nhập: `AuthService.login` (sau khi kiểm tra mật khẩu) và `refresh` gọi `VendorApprovalService.assertCanLogin`, ném `ApiException` với:
+- Chặn đăng nhập: `AuthService.login` (sau khi kiểm tra mật khẩu) và `refresh` gọi `VendorApprovalService.assertCanLogin`, ném `BusinessException` với:
   - `ACCOUNT_PENDING_APPROVAL` (403) — tài khoản đang chờ xác nhận.
   - `ACCOUNT_REJECTED` (403) — đã bị từ chối, yêu cầu liên hệ admin.
 
   Thông tin thêm nằm trong `ErrorResponse.data`: `accountStatus`, `userName`, `supportContact`, `rejectReason`, `submittedAt`/`reviewedAt`. Message i18n ở các key `error.auth.account_*` và `error.vendor.*`.
-- API cho ADMIN (`UserController`; phải khai báo trong `SecurityConfig` **trước** các rule `permitAll` của `/api/v1/user/*`):
+- API cho ADMIN (`VendorApprovalController`, `@PreAuthorize` ADMIN):
   - `GET /api/v1/user/vendor-approvals?status=&page=&size=` — bỏ trống `status` sẽ lấy `PENDING_APPROVAL` + `REJECTED`.
-  - `PUT /api/v1/user/{id}/approve` — từ `PENDING_APPROVAL` hoặc `REJECTED` → `ACTIVE`.
-  - `PUT /api/v1/user/{id}/reject`, body `{ "reason": "..." }` (tối đa 500 ký tự) — chỉ từ `PENDING_APPROVAL`. Sai trạng thái → `INVALID_APPROVAL_STATE` (409).
+  - `POST /api/v1/user/{id}/approve` — từ `PENDING_APPROVAL` hoặc `REJECTED` → `ACTIVE`.
+  - `POST /api/v1/user/{id}/reject`, body `{ "reason": "..." }` (tối đa 500 ký tự) — chỉ từ `PENDING_APPROVAL`. Sai trạng thái → `INVALID_APPROVAL_STATE` (409).
 - Người nhận thông báo, theo thứ tự ưu tiên:
   1. ADMIN được vendor chỉ định qua `approverUserName` lúc đăng ký (không tồn tại hoặc không phải ADMIN thì bỏ qua).
   2. `app.vendor-approval.default-approver-ids` (env `VENDOR_APPROVAL_DEFAULT_APPROVER_IDS`, ví dụ `1,5`).
@@ -115,10 +144,32 @@ Cơ chế saga:
 - Khi đổi cấu trúc event, phải sửa cả `web.com.auth.event.VendorApprovalEvent` lẫn listener bên notice.
 - Cấu hình (`app.vendor-approval.*` trong yaml của auth): `enabled`, `default-approver-ids`, `topic`, `support-contact` (env `VENDOR_APPROVAL_SUPPORT_CONTACT`).
 
+**Cấu hình & secrets.**
+- `application.yaml` **không** chứa secret: `DB_USERNAME`, `DB_PASSWORD`, `JWT_PRIVATE_KEY_LOCATION` (auth), `INTERNAL_API_TOKEN` (notice) bắt buộc qua env.
+- Giá trị dev nằm ở `application-local.yaml` (profile `local`, là `spring.profiles.default` nên chạy từ IDE/`bootRun` tự dùng). Khớp `docker/.env.example`.
+- Hạ tầng: `cp docker/.env.example docker/.env` (gitignore) rồi `docker compose -f docker/docker-compose.yml up -d`; compose báo lỗi nếu thiếu biến.
+- CI/Jenkins: `ci/scripts/service.sh` đặt `SPRING_PROFILES_ACTIVE=prod` (nếu chưa có) và nạp `~/shopda-deploy/common.env` + `<service>/service.env`; `ci/scripts/infra.sh` nạp `~/shopda-deploy/infra.env` (không có thì `docker/.env`). Mẫu ở `ci/env/*.env.example`. Thiếu secret thì service từ chối khởi động.
+- CORS: whitelist `app.cors.allowed-origins` (env `APP_CORS_ALLOWED_ORIGINS`, mặc định `http://localhost:5173`) ở gateway, auth, product, order; WebSocket notice dùng cùng env.
+- `/internal/notice/**`: bắt buộc header `X-Internal-Token` = `INTERNAL_API_TOKEN` (`InternalTokenFilter`).
+- Actuator chỉ expose `health` (không chi tiết).
+
+**Cấu trúc code & contract (GĐ3).**
+- Mỗi service tổ chức theo domain: `common/{error,i18n,paging,web}`, `config/`, `messaging/`, `<domain>/{api,application,domain,infrastructure}` (chi tiết `code-conventions.md` §3).
+- Lỗi: `ErrorCode` + `BusinessException` + `ErrorResponse` ở `common/error` của **mọi** service; message và lỗi validation (`{validation.*}`) dịch theo `Accept-Language` (auth, product, order). FE gửi `Accept-Language` (mặc định `vi`) và hiển thị `message`; chỉ dùng `error` để rẽ nhánh.
+- Phân trang: `PageQuery` (page ≥ 1, size ≤ 100, `sort=field,dir` theo whitelist → `INVALID_SORT`) và `PageResponse { total, page (từ 1), pageSize, totalPages, items }`.
+- Endpoint chính:
+  - Order: `POST /api/v1/order` (201), `GET /api/v1/order/me`, `GET /api/v1/order/{orderId}` (chủ đơn hoặc ADMIN, còn lại 404), `POST /{orderId}/pay|confirm-payment|cancel`. SELLER_VENDOR không được đặt hàng (403).
+  - Product: `GET /api/v1/product?keyword&categoryId&page&size&sort`, `GET /api/v1/product/me?categoryId&keyword&page&size` (SELLER_VENDOR), `/categories` (trang), `/categories/me` (ADMIN), `POST /api/v1/product/images` (201).
+  - User: `POST /api/v1/user` (đăng ký, public, không kèm ảnh), `GET|PUT /api/v1/user/me` (đổi mật khẩu cần `currentPassword`), `PUT /api/v1/user/me/avatar` (multipart `file`, JPEG/PNG/WEBP ≤ 2MB, chỉ chính chủ), `GET /api/v1/user/{userId}/avatar` (public, ảnh lưu ở `tb_user_avatar`, `tb_user.avatar` giữ URL kèm `?v=`), `GET /api/v1/user`, `GET /api/v1/user/{userId}` (ADMIN). Trước GĐ3 `PUT /api/v1/user/*` là `permitAll` (ai cũng sửa được tài khoản người khác) — đã đóng.
+  - ADMIN **không** sửa hồ sơ/ảnh người khác, chỉ `PUT /api/v1/user/{userId}/password` (204) và `DELETE /api/v1/user/{userId}` (204). Không áp dụng cho ADMIN gốc (id=1); ADMIN cũng không tự xoá chính mình. Cả hai thu hồi phiên Redis của user đó. Xoá tài khoản không dọn dữ liệu ở product/order (chỉ lưu `userId`).
+
 **Khác.**
-- Product và order bật OpenFeign với `url` tĩnh lấy từ `app.*-service.url`. `FeignClientInterceptor` của product chuyển tiếp header auth của người gọi.
+- Không dùng Feign/HTTP đồng bộ giữa các service nghiệp vụ; giao tiếp qua Kafka. HTTP đồng bộ duy nhất là lấy JWKS từ auth.
 - Việc tạo đơn bị giới hạn tốc độ bởi rate limiter `orderCreate` của Resilience4j.
 - Auth và product có message i18n trong `resources/i18n/messages_{vi,en}.properties` (chọn theo header `Accept-Language`, mặc định tiếng Anh).
 - Schema được quản lý bằng JPA `ddl-auto: update`; không có migration. Dữ liệu mẫu của product ở `resources/sql/data.sql`.
+  - Cột enum mới dùng `@JdbcTypeCode(SqlTypes.VARCHAR)` (Hibernate mặc định tạo `ENUM(...)` trên MySQL, thêm giá trị mới sẽ lỗi).
+  - DB order tạo trước saga mới: chạy tay `ALTER TABLE tb_order MODIFY status VARCHAR(50) NOT NULL;` (cột cũ là `ENUM`, thiếu `EXPIRED`).
+  - DB product tạo trước khi mô tả sản phẩm thành LONGTEXT: chạy tay `ALTER TABLE tb_product MODIFY pro_des LONGTEXT NOT NULL;` (cột cũ là `TEXT`/`VARCHAR(255)`; kiểm tra trước là không có dòng nào `pro_des IS NULL`). Bảng ảnh `tb_product_image` (`product_id`, `sort_order`, `image_id`) do Hibernate tự tạo.
 - `logging.file.path` = `${LOG_BASE_DIR:${user.home}/Documents/ShopDA/Log_BE}/<Service>_Logs`. Chạy từ IDE thì log vào `~/Documents/ShopDA/Log_BE`. Jenkins (`service.sh`) đặt `LOG_BASE_DIR=~/shopda-deploy/logs`, vì macOS chặn process nền ghi vào `~/Documents` (lỗi "Operation not permitted"). **Không** hard-code đường dẫn tuyệt đối dưới `~/Documents`, `~/Desktop` hay `~/Downloads`.
 - Comment trong code và log message chủ yếu bằng tiếng Việt.

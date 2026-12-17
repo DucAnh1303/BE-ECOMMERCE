@@ -1,6 +1,6 @@
 package com.service.notice.notice.websocket;
 
-import com.service.notice.notice.topic.BusinessType;
+import com.service.notice.notice.notification.domain.BusinessType;
 import lombok.Getter;
 import org.springframework.stereotype.Component;
 

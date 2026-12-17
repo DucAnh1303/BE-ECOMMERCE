@@ -2,6 +2,7 @@
 paths:
   - "**/kafka/**"
   - "**/event/**"
+  - "**/messaging/**"
   - "**/*Kafka*.java"
   - "**/*Listener.java"
 ---
@@ -11,7 +12,7 @@ paths:
 ## Topic
 
 - Tên topic: `<domain>.<entity>.<event>` viết thường, phân tách bằng dấu chấm, ví dụ `order.stock.reserved`, `auth.vendor.approval`. Topic DLQ dùng hậu tố `.dlq`.
-- Topic saga đặt hằng trong `be_service_order/.../config/KafkaConfig.java`. Product và notice đang hard-code chuỗi, nên thêm hoặc đổi topic thì phải sửa **mọi** nơi khớp tên (dùng grep để tìm).
+- Topic saga đặt hằng trong `messaging/SagaTopics` của từng service (order là nguồn chuẩn, product/notice giữ bản copy). Thêm hoặc đổi topic thì sửa **cả ba** bản và thêm vào `KafkaConfig.sagaTopics()` của order.
 - Topic mới của service khác: khai báo trong `application.yaml` (`app.<feature>.topic`) rồi đọc qua properties.
 
 ## Message
@@ -32,12 +33,17 @@ paths:
 
 ## Producer
 
-- Gửi sau khi transaction DB commit (xem `persistence.md`).
+- Event saga (order, product) **bắt buộc** đi qua transactional outbox: `outboxService.enqueue(topic, aggregateId, event)` bên trong transaction nghiệp vụ. Không gọi `kafkaTemplate.send` trực tiếp trong service.
+- `eventId` (UUID) và `occurredAt` do outbox tự gắn; DTO event không cần khai báo ở phía producer.
+- Service chưa có outbox (auth): gửi sau khi transaction DB commit (xem `persistence.md`).
 - Lỗi Kafka trong luồng phụ (thông báo) thì chỉ log, không làm hỏng nghiệp vụ chính. Lỗi trong bước saga thì phải có cơ chế bù (compensation) hoặc retry.
 
 ## Consumer
 
-- **Idempotent**: một message có thể đến nhiều lần. Trước khi xử lý phải kiểm tra trạng thái hiện tại, ví dụ đơn đã `STOCK_RESERVED` thì bỏ qua message reserve lặp lại.
-- Order: manual ack (`MANUAL_IMMEDIATE`), retry 3 lần × 2s, rồi đẩy sang `order.dlq`. Consumer mới ở order phải dùng cùng `ContainerFactory`.
+- **Idempotent**: một message có thể đến nhiều lần.
+  - Handler trong service gọi `processedEventService.markIfNew(eventId, topic)` **trong cùng transaction** với xử lý nghiệp vụ; trả `false` thì return.
+  - Vẫn kiểm tra trạng thái hiện tại (state machine, reservation) cho event cũ chưa có `eventId` và trường hợp sai thứ tự giữa các topic.
+- Consumer chỉ parse rồi gọi service; không try/catch nuốt lỗi.
+- Order/product: manual ack (`MANUAL_IMMEDIATE`), retry 3 lần × 2s, rồi đẩy sang `order.dlq` / `product.dlq`. Consumer mới phải dùng cùng `ContainerFactory`.
 - Không nuốt exception khi xử lý thất bại mà cần retry. Phải ném ra để error handler retry hoặc đẩy DLQ.
 - Mỗi bước saga phải có bước bù tương ứng. Ví dụ: payment failed → hoàn kho.

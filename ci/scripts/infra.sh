@@ -26,7 +26,14 @@ WAIT_TIMEOUT="${WAIT_TIMEOUT:-240}"
 
 export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
 
-dc() { docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" "$@"; }
+# Mật khẩu DB: ưu tiên $SHOPDA_DEPLOY_DIR/infra.env (máy CI, ngoài repo), không có thì dùng docker/.env
+INFRA_ENV_FILE="${INFRA_ENV_FILE:-${SHOPDA_DEPLOY_DIR:-$HOME/shopda-deploy}/infra.env}"
+[[ -f "$INFRA_ENV_FILE" ]] || INFRA_ENV_FILE="$REPO_ROOT/docker/.env"
+
+dc() {
+  [[ -f "$INFRA_ENV_FILE" ]] || die "Thiếu file biến môi trường hạ tầng: tạo $INFRA_ENV_FILE từ docker/.env.example"
+  docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" --env-file "$INFRA_ENV_FILE" "$@"
+}
 die() { echo "❌ $*" >&2; exit 1; }
 
 ensure_docker() {

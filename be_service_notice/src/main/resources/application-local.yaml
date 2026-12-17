@@ -1,0 +1,6 @@
+# ─── Profile local: chỉ dùng khi chạy máy dev (IDE / ./gradlew bootRun) ─────────────
+# Giá trị mặc định dưới đây khớp docker/.env.example, KHÔNG phải secret thật.
+# CI/prod chạy với SPRING_PROFILES_ACTIVE=prod nên file này không được nạp.
+app:
+  internal:
+    token: ${INTERNAL_API_TOKEN:local-dev-internal-token}

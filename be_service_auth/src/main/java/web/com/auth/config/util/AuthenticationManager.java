@@ -6,9 +6,9 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
-import web.com.auth.entity.UserEntity;
-import web.com.auth.repository.UserRepository;
-import web.com.auth.service.UserService;
+import web.com.auth.user.domain.UserEntity;
+import web.com.auth.user.infrastructure.UserRepository;
+import web.com.auth.user.application.UserService;
 
 @Component("userAuthenticationManager")
 @RequiredArgsConstructor

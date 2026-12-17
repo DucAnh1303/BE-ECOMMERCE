@@ -65,9 +65,9 @@ Mã lỗi:
 
 ## 4. Phân trang, lọc, sắp xếp
 
-- Query: `page` (bắt đầu từ **1**, mặc định 1), `size` (mặc định 20, **tối đa 100**, ép trần ở server). Lấy từ `BasePageRequest` (auth) / `PageRequestDto` (product). Service chưa có thì copy class này.
-- Response: `{ "total", "page", "pageSize", "items" }` (`BasePageResponse` / `PageResponseDto`).
-  - Code mới **phải** lấy `total` từ `Page#getTotalElements()` của Spring Data, không lấy `items.size()`.
+- Query: `page` (bắt đầu từ **1**, mặc định 1), `size` (mặc định 20, **tối đa 100**, ép trần ở server). Lấy từ `common/paging/PageQuery` của service (`XxxSearch extends PageQuery`, gọi `toPageable(whitelist, defaultSort)`).
+- Response: `{ "total", "page", "pageSize", "totalPages", "items" }` (`record PageResponse<T>`, tạo bằng `PageResponse.from(page, mapper)`).
+  - `total` lấy từ `Page#getTotalElements()`, `page` trả về bắt đầu từ 1 như request.
   - Cần sửa class page dùng chung thì hỏi user trước, vì FE đang đọc các field này.
 - Lọc bằng query param tường minh (`status`, `categoryId`, `keyword`). Không nhận JPQL, SQL hay tên cột tuỳ ý.
 - Sắp xếp: `sort=field,asc|desc`. `field` phải nằm trong **whitelist** map sang tên thuộc tính entity, field lạ thì trả 400.
@@ -108,7 +108,7 @@ public class ReviewController {
 
     @GetMapping
     @Operation(summary = "Danh sách review (phân trang)")
-    public ResponseEntity<PageResponseDto<ReviewResponse>> search(@Valid ReviewSearch search) {
+    public ResponseEntity<PageResponse<ReviewResponse>> search(@Valid ReviewSearch search) {
         return ResponseEntity.ok(reviewService.search(search));
     }
 
@@ -137,14 +137,4 @@ Controller chỉ làm 4 việc: nhận input, validate, gọi service, map ra `R
 
 ## Code cũ lệch chuẩn (KHÔNG bắt chước)
 
-- `POST /api/v1/order/create` (đúng ra là `POST /api/v1/order`), `GET /api/v1/order/my-orders`, `GET /api/v1/user/detail`, `GET /api/v1/product/category/{categoryId}` (đúng ra là query `?categoryId=`).
-- `StockController`:
-  - `POST /reserve` và `/stock-reserved` là hai path trùng chức năng.
-  - Trả 400 kèm body là response thành công.
-- `PUT /api/v1/user/{id}/approve|reject`: chuyển trạng thái nhưng dùng PUT.
-- `ProductController` dùng `ProductDto` làm cả request lẫn response, và không có `@Valid`.
-- `UserRequest` không có Bean Validation (đang validate thủ công trong service), và nhận cả `role` từ client.
-- `BasePageResponse`/`PageResponseDto`:
-  - `total = items.size()`, sai khi có nhiều trang.
-  - `page` trả về bắt đầu từ 0, trong khi request bắt đầu từ 1.
-- `GET /api/v1/order/{orderId}` không kiểm tra đơn có thuộc người gọi hay không.
+- `POST /api/v1/auth/validate`: dùng POST để đọc thông tin token (giữ cho FE cũ).
